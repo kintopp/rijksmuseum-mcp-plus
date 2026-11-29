@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Searching the Catalogue Text: Boolean, Phrase and Prefix Searches</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    line-height: 1.7;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    border-bottom: 2px solid #ccc;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  h2 {
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+  p { margin-bottom: 0.75rem; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+    font-size: 0.92rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #ccc;
+    vertical-align: top;
+  }
+  th { font-weight: 600; }
+  blockquote {
+    border-left: 3px solid #ccc;
+    padding: 0.4rem 1rem;
+    margin: 0 0 1rem;
+    font-style: italic;
+  }
+  strong { font-weight: 600; }
+  ul { margin-left: 1.5rem; margin-bottom: 0.75rem; }
+  li { margin-bottom: 0.3rem; }
+</style>
+</head>
+<body>
+
+<h1>Searching the Catalogue Text: Boolean, Phrase and Prefix Searches</h1>
+
+<p>Rijksmuseum-mcp+ can search the words in four kinds of catalogue text: titles, inscriptions, the cataloguers' descriptions, and the curators' wall texts. This page explains different ways to make searching these metadata fields more precise.</p>
+
+<h2>What is searched</h2>
+
+<table>
+  <tr><th>Text</th><th>Language</th><th>What it contains</th></tr>
+  <tr><td>Titles</td><td>Mostly Dutch</td><td>Every artwork has a title. Fewer than one in twenty has an English one.</td></tr>
+  <tr><td>Inscriptions</td><td>As written on the work</td><td>Signatures, dates, mottoes, captions and collectors' marks, as recorded by the cataloguers.</td></tr>
+  <tr><td>Descriptions</td><td>Dutch</td><td>The cataloguers' notes on what a work shows, how it was made and its condition. About six in ten works have one.</td></tr>
+  <tr><td>Wall texts</td><td>English</td><td>Art-historical texts written by curators, for a much smaller number of works.</td></tr>
+</table>
+
+<p>The search matches whole words exactly as they are written. It does not know that <em>molens</em> is the plural of <em>molen</em>, or that <em>windmill</em> means the same as <em>molen</em>. Because the descriptions are in Dutch, a search for an English word in them usually finds nothing. The three techniques below help with these limits.</p>
+
+<h2>Phrase search: words in a fixed order</h2>
+
+<p>A phrase search finds works where the words appear together and in the given order. This is useful for set expressions, names and formulas.</p>
+
+<blockquote>Find prints whose inscription contains the exact words "Rembrandt f."</blockquote>
+<blockquote>Find drawings whose description mentions "zwart krijt" (black chalk) as a phrase.</blockquote>
+
+<p>Without a phrase search, the words could appear anywhere in the text, in any order.</p>
+
+<h2>Prefix search: all words that start the same way</h2>
+
+<p>A prefix search finds every word that begins with a given stem. Because the search otherwise matches whole words only, this is the simplest way to include plurals, compounds and other word forms.</p>
+
+<blockquote>Find works whose description has any word starting with "molen".</blockquote>
+
+<p>This finds <em>molen</em> (mill), but also <em>molens</em>, <em>molenaar</em> (miller) and <em>molenwieken</em> (mill sails). In this collection it finds about half as many works again as a search for the single word <em>molen</em>. A prefix is also useful for Latin printmakers' formulas: the stem <em>sculp</em> matches <em>sculpsit</em>, <em>sculp.</em> and <em>sculptor</em>.</p>
+
+<h2>Boolean search: AND, OR and NOT</h2>
+
+<p>Boolean searches combine several conditions.</p>
+
+<ul>
+  <li><strong>AND</strong> finds works that match all the conditions.</li>
+  <li><strong>OR</strong> finds works that match at least one of the conditions.</li>
+  <li><strong>NOT</strong> leaves out works that match a condition.</li>
+</ul>
+
+<p>OR is especially useful because the descriptions are in Dutch and the wall texts are in English. One search can look for the Dutch word in one and the English words in the other:</p>
+
+<blockquote>Find works whose description mentions "beeldenstorm" or whose wall text mentions "iconoclasm" or "iconoclastic".</blockquote>
+
+<p>NOT helps to remove a known group of unwanted results:</p>
+
+<blockquote>Find works whose description has a word starting with "molen", but leave out those whose title mentions Holland.</blockquote>
+
+<p>A related technique finds words that appear close to each other, for example "kerk" within five words of "interieur". This catches wordings that a phrase search would miss.</p>
+
+<h2>Combining text searches with other filters</h2>
+
+<p>All of these text searches can be combined with the server's other filters, such as artist, object type, material, date or place. For example:</p>
+
+<blockquote>Find seventeenth-century etchings whose inscription has a word starting with "exc" (as in <em>excudit</em>, the publisher's formula).</blockquote>
+
+<p>Results are ranked by relevance: works where the search words are more prominent come first.</p>
+
+<h2>When to use something else</h2>
+
+<ul>
+  <li>To search for a concept or a mood rather than particular words, such as "melancholy winter scenes", ask for a <strong>semantic search</strong>. It works across languages and does not depend on the exact words used.</li>
+  <li>To search for what a work depicts, a <strong>subject search</strong> or a search by <strong>Iconclass</strong> code usually finds more works, because most of the collection is tagged with subjects.</li>
+  <li>To search for collectors' marks, signatures or stamps by type or by Lugt number, ask for an <strong>inscription search</strong>.</li>
+</ul>
+
+<p>For the full technical details, see the <a href="https://github.com/kintopp/rijksmuseum-mcp-plus/blob/main/docs/search-parameters.md#structured-text-query-textquery">search parameters reference</a>.</p>
+
+</body>
+</html>
