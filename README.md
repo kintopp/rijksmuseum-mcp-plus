@@ -29,7 +29,7 @@ This MCP server was developed by the [Research and Infrastructure Support](https
 
 ## Research Scenarios
 
-You can search, explore and ask questions about the Rijksmuseum's collections in natural language. For example:
+Search, explore and ask questions about the Rijksmuseum's collections in natural language. For example:
 
 *What is the actual distribution of Rembrandt's works in the Rijksmuseum across painting, printmaking, and drawing — and how does this challenge popular perceptions of him as primarily a painter?* [Demo](https://claude.ai/share/e2070805-94a5-4e35-9aea-24b6274b641d) 
 
