@@ -14,31 +14,31 @@ This MCP server was developed by the [Research and Infrastructure Support](https
 
 ## Key Features
 
-- **Searching artwork metadata**. You can search artworks by keyword, by structured filters (artist, type, material, technique, date, physical dimensions, production place), or by meaning — a semantic search that handles interpretive queries like "melancholy winter scenes at dusk". There's also [iconographic search via Iconclass codes](https://kintopp.github.io/rijksmuseum-mcp-plus/iconclass-visualization), so you can ask for works depicting a specific scene or motif rather than just matching words in titles.
-- ✨ **Searching digitised artworks visually**. A multimodal search can match a plain-language description such as "children playing in the street" against the digitised images themselves, not only against catalogue metadata. Each result then notes whether it was found through the image, the catalogue text or the Iconclass codes. The search can be further narrowed with filters, for example to paintings, a period, or a single artist.
-- **Interactive, inline viewer**. You can view images from the collections in your chat session. You can also instruct the AI-assistant to inspect image regions for you — this is useful for analysing a specific area of the image you've highlighted for it in the interactive viewer. If an artwork has curator defined related artworks (e.g. preparatory sketches, or different impressions of the same design) these can be accessed directly through the viewer — its < / > buttons step through them in place, without leaving the viewer.
+- **Searching artwork metadata**. You can search artworks by keyword, by structured filters (artist, type, material, technique, date, physical dimensions, production place), or by meaning, via a semantic search that handles interpretive queries like "melancholy winter scenes at dusk". There's also [iconographic search via Iconclass codes](https://kintopp.github.io/rijksmuseum-mcp-plus/iconclass-visualization), where you can also ask for works depicting a scene or motif rather than just matching words in titles.
+- ✨ **Searching digitised artworks visually**. A multimodal search can match a plain-language description such as "children playing in the street" against the digitised images themselves (optionally combined with searches against the catalogue metadata). Each result then notes whether it was found through the image, the catalogue text and/or the Iconclass codes. Such searches can be further narrowed with filters, for example to a period, or a single artist.
+- **Interactive, inline viewer**. You can view images from the collections directly in your chat session. But you can also instruct the AI-assistant to inspect image regions for you — for example to analyse a specific area of the image you've highlighted in the viewer. If an artwork has curator defined related artworks (e.g. preparatory sketches, or different impressions of the same design) these can also be accessed through the viewer via its < / > buttons.
   <p align="center"><img src="docs/van-der-Ast.jpg" alt="Stilleven met vruchten en bloemen (SK-A-2152) with highlighted detail containing three shells" width="600"></p>
-- **Collection-level analysis**. You can ask for statistical breakdowns across the whole collection: top creators, distributions by decade, type, or theme, geographic spread, as well as demographic questions.
+- **Collection-level analysis**. You can ask for various statistical breakdowns across the whole collection: top creators, distributions by decade, type, or theme, geographic spread, as well as demographic questions.
 - **Provenance and ownership history**. Trace who owned a work and when, which works passed through a particular collector or dealer, sales and confiscations in a given city or period, price histories, and how long families held their collections. This is made possible by an [experimental AAM parser](https://kintopp.github.io/rijksmuseum-mcp-plus/provenance-parser-visualization.html) that permits structured, [CMOA/PLOD-aligned queries](https://kintopp.github.io/rijksmuseum-mcp-plus/provenance-patterns.html).
 - **Scholarly apparatus**. Lookup bibliographies for individual works, reverse lookups (which artworks cite a given publication), and conservation histories including technical examinations such as X-rays, infrared, and dendrochronology.
-- **Relationships between works**. A similarity engine ("find images similar to..") [compares works across multiple dimensions](https://kintopp.github.io/rijksmuseum-mcp-plus/similar-to-SK-A-1115.html) — visual, thematic, lineage, shared subject — and surfaces pendants, pairs, copies, reproductive prints after paintings, and different impressions of one design.
-- **People and places**. You can search persons by profession, lifespan, or birthplace and then view their works, or run geospatial queries (e.g. "works depicting places within 20 km of Haarlem").
-- **Linked Open Data**. Works carry persistent handle.net URIs and other external IDs, and entities (creators, materials, depicted persons and places, themes) carry identifiers linking them to Wikidata, VIAF, ULAN, and RKD.
+- **Relationships between works**. A similarity engine ("find images similar to..") [compares works across multiple dimensions] of 'similar' (https://kintopp.github.io/rijksmuseum-mcp-plus/similar-to-SK-A-1115.html) — visual, thematic, lineage, shared subject — and surfaces pendants, pairs, copies, reproductive prints after paintings, and different impressions of one design.
+- **People and places**. You can search persons in the collection by profession, lifespan, or birthplace and then view their works. You can also run geospatial queries (e.g. "works depicting places within 20 km of Haarlem").
+- **Linked Open Data**. Works include persistent handle.net URIs and other external IDs, and entities (e.g. creators, materials, depicted persons and places, themes) include identifiers linking them to Wikidata, VIAF, ULAN, and RKD.
 - **Command-line interface.** The [bundled `rijks-mcp` tool](https://github.com/kintopp/rijksmuseum-mcp-plus/blob/main/docs/technical-guide.md#cli) runs the same queries from the terminal — each tool exposed as a verb, with JSONL output for piping into tools such as `jq` so that results are scriptable and reproducible.
 
 ## Research Scenarios
 
-The system is designed to let you search, explore and ask questions about the Rijksmuseum's collections in natural language. For example:
+With the help of an AI assistant, you can search, explore and ask questions about the Rijksmuseum's collections in natural language. For example:
 
 *What is the actual distribution of Rembrandt's works in the Rijksmuseum across painting, printmaking, and drawing — and how does this challenge popular perceptions of him as primarily a painter?* [Demo](https://claude.ai/share/e2070805-94a5-4e35-9aea-24b6274b641d) 
 
-For examples of more complex queries and sample responses, please browse the [research scenarios](docs/research-scenarios.md). Nine scenarios for art historians and curators cover iconographic, semantic and multimodal search, image inspection, similarity search, provenance, collectors' marks, bibliography and conservation records, each with a shared demo transcript.
+For more complex queries and sample responses, please browse the [research scenarios](docs/research-scenarios.md). Nine sample research scenarios for art historians and curators cover iconographic, semantic and multimodal search, image inspection, similarity search, provenance, collectors' marks, bibliography and conservation records, each with a shared demo transcript.
 
 ## Installation
 
 ### Hosted
 
-The easiest way to start is to install the Rijksmuseum MCP+ plugin. It adds the hosted version of the server as a connector (shown as "Rijksmuseum"), together with the [research skill](#research-skill) that tells the AI assistant how to use it. The server needs no account or sign-in information. Note: If you are on a free subscription plan, the use of any MCP server will consume your free usage quickly.
+The easiest way to start is to install the Rijksmuseum MCP+ plugin. It adds the hosted version of the server as a connector (shown as "Rijksmuseum"), together with the [research skill](#research-skill) that tells the AI assistant how to use it. The server needs no account or sign-in information. Note: If you are on a free subscription plan to a commercial AI provider, such as ChatGPT or Claude, the use of any MCP server will consume your free usage fairly quickly.
 
 **Claude** ([claude.ai](https://claude.ai), or the Claude [desktop app](https://claude.com/download)): *// recommended*
 
@@ -66,7 +66,7 @@ The free version of [Mistral's Vibe](https://chat.mistral.ai) also has excellent
 
 ### Iconclass
 
-Afterwards (if your subscription plan allows it), follow the same procedure to install rijksmuseum-mcp+'s sibling resource for Iconclass, [rijksmuseum-iconclass-mcp](https://github.com/kintopp/rijksmuseum-iconclass-mcp), which has its own [plugin](https://github.com/kintopp/rijksmuseum-iconclass-mcp/tree/main/plugin). This allows you to automatically search and explore c. 1.3 million [Iconclass](https://iconclass.org) notations, concepts, and descriptive texts alongside the Rijksmuseum's metadata.
+If your free subscription plan allows it, follow the same procedure to install rijksmuseum-mcp+'s sibling resource for Iconclass, [rijksmuseum-iconclass-mcp](https://github.com/kintopp/rijksmuseum-iconclass-mcp), which has its own [plugin](https://github.com/kintopp/rijksmuseum-iconclass-mcp/tree/main/plugin). This allows you to automatically search and explore c. 1.3 million [Iconclass](https://iconclass.org) notations, concepts, and descriptive texts alongside the Rijksmuseum's metadata.
 
 ### Local
 
@@ -76,7 +76,7 @@ Alternatively, you can install rijksmuseum-mcp+ *locally* on your own computer. 
 
 A skill gives an AI assistant detailed guidance in natural language on how to use a resource such as an MCP server effectively: which tool to choose for a given question type, how to combine searches, important metadata distinctions (e.g. `subject` terms vs `iconclass` notations), and known limitations. The `rijksmuseum-mcp+` skill also includes reference files with a full description of the available provenance search patterns and the `find_similar` functionality. Skills were [originally developed by Anthropic](https://claude.com/resources/tutorials/teach-claude-your-way-of-working-using-skills) for their Claude products but have since become a widely-supported [open standard](https://agentskills.io/home).
 
-The plugin (see [Installation](#installation) above) already includes the skill. You only need the Rijksmuseum skill file if you add the server as a custom connector, install it locally, or use a client without plugin support. To access the skill file, download and unzip: [`rijksmuseum-mcp-plus.zip`](https://github.com/kintopp/rijksmuseum-mcp-plus/releases/latest/download/rijksmuseum-mcp-plus.zip). If you use [Mistral Vibe](https://mistral.ai/products/vibe/), install the skill via the 'folder' option.
+The plugins (see [Installation](#installation) above) already includes the skill. You only need the Rijksmuseum skill file if you add the server as a custom connector, install it locally, or use a client without plugin support. To access the skill file, download and unzip: [`rijksmuseum-mcp-plus.zip`](https://github.com/kintopp/rijksmuseum-mcp-plus/releases/latest/download/rijksmuseum-mcp-plus.zip). If you use [Mistral Vibe](https://mistral.ai/products/vibe/), install the skill via the 'folder' option.
 
 To add your own instructions, such as how to cite results, don't edit the installed copy. Instead, put them in a separate skill or in your project's instructions, so that an update of the plugin doesn't overwrite them.
 
