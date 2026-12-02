@@ -12,7 +12,7 @@ The **rijksmuseum-mcp+** MCP server lets you explore the Rijksmuseum's artwork c
 
 This MCP server was developed by the [Research and Infrastructure Support](https://rise.unibas.ch/en/) (RISE) group at the University of Basel. We are particularly interested in exploring the research opportunities, methodological risks, and technical challenges posed by retrieving and analysing data with LLMs. If you are interested in collaborating with us in this area, please [get in touch](mailto:rise@unibas.ch).
 
-## Key Features
+## Features
 
 - **Searching artwork metadata**. You can search artworks by keyword, by structured filters (artist, type, material, technique, date, physical dimensions, production place), or by meaning, via a semantic search that handles interpretive queries like "melancholy winter scenes at dusk". Keyword search covers titles, inscriptions, the cataloguers' descriptions (mostly Dutch), and the English wall texts. Search supports [boolean, phrase and prefix operators](https://kintopp.github.io/rijksmuseum-mcp-plus/text-search-operators.html) and ranks results by relevance. [Iconographic search via Iconclass codes](https://kintopp.github.io/rijksmuseum-mcp-plus/iconclass-visualization) can also be done semantically, querying a scene or motif rather than just matching Iconclass codes and categories.
 - ✨ **Searching digitised artworks visually**. A multimodal search can match a plain-language description such as "children playing in the street" against the digitised images themselves (optionally combined with searches against the catalogue metadata). Each result then notes whether it was found through the image, the catalogue text and/or the Iconclass codes. Such searches can be further narrowed with filters, for example to a period, or a single artist.
@@ -33,7 +33,7 @@ Search, explore and ask questions about the Rijksmuseum's collections in natural
 
 *What is the actual distribution of Rembrandt's works in the Rijksmuseum across painting, printmaking, and drawing — and how does this challenge popular perceptions of him as primarily a painter?* [Demo](https://claude.ai/share/e2070805-94a5-4e35-9aea-24b6274b641d) 
 
-For more complex queries and sample responses, please browse the [research scenarios](docs/research-scenarios.md). Nine sample research scenarios for art historians and curators cover iconographic, semantic and multimodal search, image inspection, similarity search, provenance, collectors' marks, bibliography and conservation records, each with a shared demo transcript.
+For more complex queries and sample responses, see the [research scenarios](docs/research-scenarios.md). Nine sample research scenarios for art historians and curators cover iconographic, semantic and multimodal search, image inspection, similarity search, provenance, collectors' marks, bibliography and conservation records, each with a shared demo transcript.
 
 ## Installation
 
@@ -48,7 +48,7 @@ The easiest way to start is to install the Rijksmuseum MCP+ plugin. It adds the 
 3. Open the plugin, go to its _Connectors_ tab, and add the "Rijksmuseum" connector.
 4. If you like, set the permissions for its tools in _Customize_ → _Connectors_, for example to "Always allow".
 
-**N.B.** A free Claude account allows only one custom connector. To make room for it, you will need to remove (not just disable) any existing custom connector in _Customize_ → _Connectors_ first. Anthropic's [plugin instructions](https://claude.com/docs/plugins/overview#install-a-plugin) provide more details. 
+A free Claude account allows only one custom connector. To make room for it, you will need to remove (not just disable) any existing custom connector in _Customize_ → _Connectors_ first. Anthropic's [plugin instructions](https://claude.com/docs/plugins/overview#install-a-plugin) provide more details. 
 
 **ChatGPT** ([desktop app](https://chatgpt.com/download/) – not chatgpt.com):
 
@@ -65,10 +65,6 @@ https://rijksmuseum-mcp-plus-production.up.railway.app/mcp
 
 The free version of [Mistral's Vibe](https://chat.mistral.ai) also has excellent support for MCP servers, including components like the interactive image viewer. The use of an MCP server will consume your free usage quickly. A connector added this way has no skill; please install the skill file separately (see [below](#research-skill)).
 
-### Iconclass
-
-If your free subscription plan allows it, follow the same procedure to install rijksmuseum-mcp+'s sibling resource for Iconclass, [rijksmuseum-iconclass-mcp](https://github.com/kintopp/rijksmuseum-iconclass-mcp), which has its own [plugin](https://github.com/kintopp/rijksmuseum-iconclass-mcp/tree/main/plugin). This allows you to automatically search and explore c. 1.3 million [Iconclass](https://iconclass.org) notations, concepts, and descriptive texts alongside the Rijksmuseum's metadata.
-
 ### Local
 
 Alternatively, you can install rijksmuseum-mcp+ *locally* on your own computer. Please consult the [technical guide](/docs/technical-guide.md) for more details.
@@ -80,6 +76,10 @@ A skill gives an AI assistant detailed guidance in natural language on how to us
 The plugins (see [Installation](#installation) above) already includes the skill. You only need the Rijksmuseum skill file if you add the server as a custom connector, install it locally, or use a client without plugin support. To access the skill file, download and unzip: [`rijksmuseum-mcp-plus.zip`](https://github.com/kintopp/rijksmuseum-mcp-plus/releases/latest/download/rijksmuseum-mcp-plus.zip). If you use [Mistral Vibe](https://mistral.ai/products/vibe/), install the skill via the 'folder' option.
 
 To add your own instructions, such as how to cite results, don't edit the installed copy. Instead, put them in a separate skill or in your project's instructions, so that an update of the plugin doesn't overwrite them.
+
+## Iconclass
+
+If your free subscription plan allows it, you can follow the same procedure to install rijksmuseum-mcp+'s sibling resource for Iconclass, [rijksmuseum-iconclass-mcp](https://github.com/kintopp/rijksmuseum-iconclass-mcp), which has its own [plugin](https://github.com/kintopp/rijksmuseum-iconclass-mcp/tree/main/plugin). This allows you to automatically search and explore c. 1.3 million [Iconclass](https://iconclass.org) notations, concepts, and descriptive texts alongside the Rijksmuseum's metadata.
 
 ## Technical Design
 
