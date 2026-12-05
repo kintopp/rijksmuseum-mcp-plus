@@ -35,6 +35,17 @@ export interface MemorySnapshot {
   } | null;
   databases: DbPragmaInfo[];
   heapAfterMajorGc: { usedBytes: number; at: string } | null;
+  /** Container cgroup v2 totals: what Railway bills, page cache included. */
+  cgroup: {
+    currentBytes: number;
+    maxBytes: number | null; // null = unlimited
+    anonBytes: number;
+    fileBytes: number;
+    activeFileBytes: number;
+    inactiveFileBytes: number;
+    workingsetRefaultFile: number; // evicted file pages read back in (thrash signal)
+    pgmajfault: number;
+  } | null;
 }
 
 let heapAfterMajorGc: MemorySnapshot["heapAfterMajorGc"] = null;
@@ -86,6 +97,30 @@ function readVmStats(): MemorySnapshot["vm"] {
       vmRssBytes: get("VmRSS"),
       vmDataBytes: get("VmData"),
       vmSizeBytes: get("VmSize"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function readCgroupStats(): MemorySnapshot["cgroup"] {
+  if (process.platform !== "linux") return null;
+  try {
+    const stat = fs.readFileSync("/sys/fs/cgroup/memory.stat", "utf-8");
+    const get = (key: string): number => {
+      const m = stat.match(new RegExp(`^${key} (\\d+)$`, "m"));
+      return m ? Number(m[1]) : 0;
+    };
+    const max = fs.readFileSync("/sys/fs/cgroup/memory.max", "utf-8").trim();
+    return {
+      currentBytes: Number(fs.readFileSync("/sys/fs/cgroup/memory.current", "utf-8").trim()),
+      maxBytes: max === "max" ? null : Number(max),
+      anonBytes: get("anon"),
+      fileBytes: get("file"),
+      activeFileBytes: get("active_file"),
+      inactiveFileBytes: get("inactive_file"),
+      workingsetRefaultFile: get("workingset_refault_file"),
+      pgmajfault: get("pgmajfault"),
     };
   } catch {
     return null;
@@ -187,6 +222,7 @@ export function captureMemorySnapshot(handles: DbHandle[]): MemorySnapshot {
     vm: readVmStats(),
     databases,
     heapAfterMajorGc,
+    cgroup: readCgroupStats(),
   };
 }
 
