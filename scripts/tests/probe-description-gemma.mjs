@@ -1,6 +1,8 @@
-// Scratch probe: find_similar Description channel on gemma.db's two-stage `descriptions`
-// table vs an exact brute-force cosine over the same int8 vectors, plus per-call latency.
-// Usage: GEMMA_DB_PATH=data/gemma.db node scripts/tests/probe-description-gemma.mjs [seeds=25]
+// Scratch probe: find_similar Description channel (precomputed neighbours, or the older
+// two-stage `descriptions` table) vs an exact brute-force cosine over the int8 vectors,
+// plus per-call latency. Builds with precomputed neighbours don't store the vectors, so
+// DESC_VECTORS_DB names a build that does (default: GEMMA_DB_PATH).
+// Usage: GEMMA_DB_PATH=data/gemma.db [DESC_VECTORS_DB=data/gemma-v3.db] node scripts/tests/probe-description-gemma.mjs [seeds=25]
 import Database from "better-sqlite3";
 import { GemmaDb } from "../../dist/api/GemmaDb.js";
 
@@ -17,7 +19,7 @@ let t0 = performance.now();
 await g.loadCoarse(() => Promise.resolve());
 console.log(`coarse load ${Math.round(performance.now() - t0)} ms`);
 
-const db = new Database(process.env.GEMMA_DB_PATH, { readonly: true });
+const db = new Database(process.env.DESC_VECTORS_DB ?? process.env.GEMMA_DB_PATH, { readonly: true });
 const rows = db.prepare("SELECT artwork_id, embedding FROM gemma_descriptions_vectors").all();
 const D = rows[0].embedding.length;
 const ids = new Int32Array(rows.length);

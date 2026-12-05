@@ -31,7 +31,7 @@ const EXACT_RESCORE_MAX = 20_000;
 
 interface CoarseIndex {
   ids: Int32Array;        // ascending artwork_id
-  prefixes: Int8Array;    // n × coarseDims
+  prefixes: Uint8Array;   // n × rowBytes: int8 per dim, or int4 two dims per byte (even dim low)
   invNorms: Float32Array; // 1 / ‖prefix‖
 }
 
@@ -45,6 +45,9 @@ interface CoarseIndex {
  * rescored against the full vectors by rowid lookup — vec0's KNN cost grows with k,
  * so it can't serve a coarse pass of thousands. Legacy: exact vec0 KNN over the full
  * vectors. Iconclass stays on vec0 in both (small table, small k).
+ *
+ * The Description channel compares stored vectors only, so newer builds precompute its
+ * answers (gemma_description_neighbours); older two-stage builds search a third channel.
  */
 export class GemmaDb {
   private db: DatabaseType | null = null;
@@ -52,11 +55,13 @@ export class GemmaDb {
   private buildId_ = "unknown";
   private scale = 127;
   private coarseDims = 0;
+  private coarseBits = 8;
   private knn = new Map<GemmaVectorTable, Statement>();
   private filteredKnn = new Map<GemmaVectorTable, Statement>();
   private stmtVectors = new Map<GemmaVectorTable, Statement>();
   private stmtNotationKnn: Statement | null = null;
   private stmtStoredVector: Statement | null = null;
+  private stmtNeighbours: Statement | null = null;
   private tables: GemmaVectorTable[] = [];
   private coarse = new Map<GemmaVectorTable, CoarseIndex>();
   private loaders = new Map<GemmaVectorTable, Generator<void, void>>();
@@ -80,14 +85,19 @@ export class GemmaDb {
       this.buildId_ = meta.built_at ?? "unknown";
       this.scale = parseFloat(meta.int8_scale ?? "127");
       this.coarseDims = parseInt(meta.coarse_dims ?? "0", 10);
+      this.coarseBits = parseInt(meta.coarse_bits ?? "8", 10);
       // Two-stage scans an in-memory copy and rescores a few thousand rows per query, so
       // mmap only adds file pages to RSS — the coarse chunks would be resident twice.
       if (this.coarseDims) this.db.pragma("mmap_size = 0");
 
       this.tables = ["metadata", "images"];
-      if (this.coarseDims && this.db.prepare(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gemma_descriptions_vectors'",
-      ).get()) {
+      const hasTable = (name: string): boolean =>
+        !!this.db!.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+      if (hasTable("gemma_description_neighbours")) {
+        this.stmtNeighbours = this.db.prepare(
+          "SELECT neighbour_ids, similarities FROM gemma_description_neighbours WHERE artwork_id = ?",
+        );
+      } else if (this.coarseDims && hasTable("gemma_descriptions_vectors")) {
         this.tables.push("descriptions");
         this.stmtStoredVector = this.db.prepare("SELECT embedding FROM gemma_descriptions_vectors WHERE artwork_id = ?");
       }
@@ -118,7 +128,7 @@ export class GemmaDb {
         ) v JOIN iconclass_notations n ON n.id = v.notation_id
         ORDER BY v.distance
       `);
-      const layout = this.coarseDims ? `two-stage, ${this.coarseDims}d coarse` : "vec0";
+      const layout = this.coarseDims ? `two-stage, ${this.coarseDims}d int${this.coarseBits} coarse` : "vec0";
       const desc = meta.description_count ? ` / ${meta.description_count} description` : "";
       logInfo(`Gemma DB: ${meta.metadata_count} metadata / ${meta.image_count} image${desc} / ${meta.iconclass_count} Iconclass vectors (${meta.dimensions ?? 768}d, ${layout})`);
     } catch (err) {
@@ -129,7 +139,7 @@ export class GemmaDb {
 
   get available(): boolean { return this.db !== null && this.stmtNotationKnn !== null; }
   /** find_similar's Description channel; needs no query model. */
-  get descriptionsAvailable(): boolean { return this.stmtStoredVector !== null; }
+  get descriptionsAvailable(): boolean { return this.stmtNeighbours !== null || this.stmtStoredVector !== null; }
   get buildId(): string { return this.buildId_; }
   get dbPath(): string | null { return this.dbPath_; }
   get rawDb(): DatabaseType | null { return this.db; }
@@ -164,12 +174,12 @@ export class GemmaDb {
 
   private *loadChunks(t: GemmaVectorTable): Generator<void, void> {
     const db = this.db!;
-    const d = this.coarseDims;
+    const d = this.rowBytes();
     const { total, chunks } = db.prepare(
       "SELECT SUM(n) AS total, COUNT(*) AS chunks FROM gemma_coarse_chunks WHERE channel = ?",
     ).get(t) as { total: number; chunks: number };
     const ids = new Int32Array(total);
-    const prefixes = new Int8Array(total * d);
+    const prefixes = new Uint8Array(total * d);
     const invNorms = new Float32Array(total);
     const stmt = db.prepare(
       "SELECT n, artwork_ids, prefixes, inv_norms FROM gemma_coarse_chunks WHERE channel = ? AND chunk_no = ?",
@@ -179,12 +189,16 @@ export class GemmaDb {
       const row = stmt.get(t, c) as { n: number; artwork_ids: Buffer; prefixes: Buffer; inv_norms: Buffer };
       // Blobs aren't guaranteed 4-byte aligned, so copy bytes rather than view them as int32/float32.
       new Uint8Array(ids.buffer, off * 4, row.n * 4).set(row.artwork_ids);
-      new Uint8Array(prefixes.buffer, off * d, row.n * d).set(row.prefixes);
+      prefixes.set(row.prefixes, off * d);
       new Uint8Array(invNorms.buffer, off * 4, row.n * 4).set(row.inv_norms);
       off += row.n;
       yield;
     }
     this.coarse.set(t, { ids, prefixes, invNorms });
+  }
+
+  private rowBytes(): number {
+    return this.coarseBits === 4 ? this.coarseDims / 2 : this.coarseDims;
   }
 
   private ensureCoarse(t: GemmaVectorTable): CoarseIndex {
@@ -229,13 +243,32 @@ export class GemmaDb {
   /** Top-c artwork ids by prefix cosine, over all rows or only those in `candidates`. */
   private coarseCandidates(t: GemmaVectorTable, q: Int8Array, c: number, candidates?: number[]): number[] {
     const { ids, prefixes, invNorms } = this.ensureCoarse(t);
-    const d = this.coarseDims;
     const heap = new TopK(c);
-    const scoreRow = (i: number): void => {
-      let dot = 0;
-      for (let j = 0, o = i * d; j < d; j++, o++) dot += prefixes[o] * q[j];
-      heap.push(dot * invNorms[i], i);
-    };
+    let scoreRow: (i: number) => void;
+    if (this.coarseBits === 4) {
+      // One table entry per (byte position, byte value) holds both nibbles' products,
+      // so a row costs one lookup per byte instead of unpacking two dims.
+      const b = this.rowBytes();
+      const lut = new Int32Array(b * 256);
+      for (let j = 0; j < b; j++) {
+        for (let v = 0; v < 256; v++) {
+          lut[j * 256 + v] = q[2 * j] * ((v << 28) >> 28) + q[2 * j + 1] * ((v << 24) >> 28);
+        }
+      }
+      scoreRow = (i: number): void => {
+        let dot = 0;
+        for (let j = 0, o = i * b, l = 0; j < b; j++, o++, l += 256) dot += lut[l + prefixes[o]];
+        heap.push(dot * invNorms[i], i);
+      };
+    } else {
+      const d = this.coarseDims;
+      const p = new Int8Array(prefixes.buffer, prefixes.byteOffset, prefixes.length);
+      scoreRow = (i: number): void => {
+        let dot = 0;
+        for (let j = 0, o = i * d; j < d; j++, o++) dot += p[o] * q[j];
+        heap.push(dot * invNorms[i], i);
+      };
+    }
     if (candidates) {
       // Sorted merge walk: sequential over the prefix buffer, unlike per-id binary search.
       const sorted = Int32Array.from(candidates).sort();
@@ -270,6 +303,16 @@ export class GemmaDb {
 
   /** Top-k artworks nearest the seed's stored description vector, the seed itself excluded. */
   similarDescriptions(artId: number, k: number): GemmaHit[] {
+    if (this.stmtNeighbours) {
+      const r = this.stmtNeighbours.get(artId) as { neighbour_ids: Buffer; similarities: Buffer } | undefined;
+      if (!r) return [];
+      const n = Math.min(k, r.neighbour_ids.length / 4);
+      const hits: GemmaHit[] = [];
+      for (let i = 0; i < n; i++) {
+        hits.push({ artId: r.neighbour_ids.readInt32LE(i * 4), similarity: r.similarities.readFloatLE(i * 4) });
+      }
+      return hits;
+    }
     const row = this.stmtStoredVector?.get(artId) as { embedding: Buffer } | undefined;
     if (!row) return [];
     return this.search("descriptions", row.embedding, k + 1).filter(h => h.artId !== artId).slice(0, k);

@@ -11,6 +11,8 @@
  *   - a search before the async warm-up finishes doesn't see a complete index, or a later
  *     loadCoarse() reloads / breaks it
  *   - legacy (vec0) layout no longer searchable after the layout switch
+ *   - int4 coarse (coarse_bits 4): nibbles unpacked unsigned or swapped → coarse ranking breaks
+ *   - precomputed Description neighbours: wrong byte order / offset, k not honoured, unknown seed
  *
  * Tests GemmaDb directly, not tools/call: multimodal_search also needs the query model,
  * which can't run offline. Equivalent mutation: none known.
@@ -38,6 +40,12 @@ const unit = () => { const v = Float64Array.from({ length: D }, (_, j) => gauss(
 const toInt8 = (v) => Int8Array.from(v, (x) => Math.max(-127, Math.min(127, Math.round(x * SCALE))));
 
 const N_META = 30_000, N_IMG = 24_000;
+const INT4_STEP = 9; // ≈ p99 |int8| / 7 for these vectors
+// Seed → stored neighbour list (artwork_id ascending would hide an offset bug, so not sorted by id).
+const DESC_NEIGHBOURS = new Map([
+  [7, [{ artId: 9_000_001, similarity: 0.9375 }, { artId: 13, similarity: 0.875 }, { artId: -2, similarity: 0.5 }]],
+  [10, [{ artId: 70_000, similarity: 0.25 }]],
+]);
 const metaIds = Array.from({ length: N_META }, (_, i) => 3 * i + 7); // sparse, non-contiguous ids
 const imgIds = metaIds.filter((_, i) => i % 5 !== 0).slice(0, N_IMG);
 const vecs = { metadata: new Map(metaIds.map((id) => [id, toInt8(unit())])), images: new Map(imgIds.map((id) => [id, toInt8(unit())])) };
@@ -57,7 +65,7 @@ function build(file, layout) {
   db.transaction(() => {
     for (const ch of ["metadata", "images"]) {
       const entries = [...vecs[ch]].reverse(); // insert out of id order; the layout contract sorts chunks
-      if (layout === "two-stage") {
+      if (layout !== "legacy") {
         db.exec(`CREATE TABLE gemma_${ch}_vectors (artwork_id INTEGER PRIMARY KEY, embedding BLOB NOT NULL)`);
         const ins = db.prepare(`INSERT INTO gemma_${ch}_vectors VALUES (?, ?)`);
         for (const [id, v] of entries) ins.run(id, Buffer.from(v.buffer));
@@ -67,22 +75,38 @@ function build(file, layout) {
         for (const [id, v] of entries) ins.run(BigInt(id), Buffer.from(v.buffer));
       }
     }
-    if (layout === "two-stage") {
+    if (layout !== "legacy") {
+      const int4 = layout === "two-stage-int4";
       vi.coarse_dims = COARSE;
+      if (int4) vi.coarse_bits = 4;
       db.exec("CREATE TABLE gemma_coarse_chunks (channel TEXT NOT NULL, chunk_no INTEGER NOT NULL, n INTEGER NOT NULL, artwork_ids BLOB NOT NULL, prefixes BLOB NOT NULL, inv_norms BLOB NOT NULL, PRIMARY KEY (channel, chunk_no))");
       const ins = db.prepare("INSERT INTO gemma_coarse_chunks VALUES (?, ?, ?, ?, ?, ?)");
       for (const ch of ["metadata", "images"]) {
         const ids = [...vecs[ch].keys()].sort((a, b) => a - b);
         for (let c = 0, i = 0; i < ids.length; c++, i += CHUNK) {
           const part = ids.slice(i, i + CHUNK);
-          const pre = new Int8Array(part.length * COARSE), inv = new Float32Array(part.length);
+          const rowBytes = int4 ? COARSE / 2 : COARSE;
+          const pre = new Uint8Array(part.length * rowBytes), inv = new Float32Array(part.length);
           part.forEach((id, r) => {
             const v = vecs[ch].get(id).subarray(0, COARSE);
-            pre.set(v, r * COARSE);
-            inv[r] = 1 / Math.hypot(...v);
+            if (int4) {
+              const c = Array.from(v, (x) => Math.max(-7, Math.min(7, Math.round(x / INT4_STEP))));
+              for (let j = 0; j < COARSE / 2; j++) pre[r * rowBytes + j] = (c[2 * j] & 0x0f) | ((c[2 * j + 1] & 0x0f) << 4);
+              inv[r] = 1 / Math.hypot(...c);
+            } else {
+              pre.set(new Uint8Array(v.buffer, v.byteOffset, COARSE), r * COARSE);
+              inv[r] = 1 / Math.hypot(...v);
+            }
           });
           ins.run(ch, c, part.length, Buffer.from(Int32Array.from(part).buffer), Buffer.from(pre.buffer), Buffer.from(inv.buffer));
         }
+      }
+    }
+    if (layout === "two-stage-int4") {
+      db.exec("CREATE TABLE gemma_description_neighbours (artwork_id INTEGER PRIMARY KEY, neighbour_ids BLOB NOT NULL, similarities BLOB NOT NULL)");
+      const ins = db.prepare("INSERT INTO gemma_description_neighbours VALUES (?, ?, ?)");
+      for (const [seedId, list] of DESC_NEIGHBOURS) {
+        ins.run(seedId, Buffer.from(Int32Array.from(list.map((x) => x.artId)).buffer), Buffer.from(Float32Array.from(list.map((x) => x.similarity)).buffer));
       }
     }
     const vins = db.prepare("INSERT INTO version_info VALUES (?, ?)");
@@ -145,6 +169,27 @@ check(legacy.available, "legacy fixture opens");
 const gotLegacy = legacy.search("metadata", legacy.quantize(Float32Array.from(queries[1])), 50);
 const q1 = legacy.quantize(Float32Array.from(queries[1]));
 check(sameIds(gotLegacy, exact("metadata", new Int8Array(q1.buffer, q1.byteOffset, q1.length), 50)), "legacy top-50 matches brute force");
+
+console.log("\n4. Two-stage layout, int4 coarse + precomputed Description neighbours");
+const four = open(build("gemma-two-stage-int4.db", "two-stage-int4"));
+check(four.available, "int4 fixture opens");
+for (const [qi, qf] of queries.entries()) {
+  const q = four.quantize(Float32Array.from(qf));
+  const qi8 = new Int8Array(q.buffer, q.byteOffset, q.length);
+  for (const ch of ["metadata", "images"]) {
+    const got = four.search(ch, q, 50), want = exact(ch, qi8, 50);
+    check(sameIds(got, want), `q${qi} ${ch}: int4 coarse top-50 identical to brute-force cosine`);
+  }
+}
+const gotBroad4 = four.search("metadata", q0, 50, broad);
+check(sameIds(gotBroad4, exact("metadata", q0i8, 50, broad)), "int4 broad filtered set matches brute force");
+check(four.descriptionsAvailable, "neighbour table enables the Description channel");
+const d7 = four.similarDescriptions(7, 50);
+check(JSON.stringify(d7) === JSON.stringify(DESC_NEIGHBOURS.get(7)), "stored neighbours come back in order with their cosines");
+check(four.similarDescriptions(7, 2).length === 2 && four.similarDescriptions(7, 2)[1].artId === 13, "k truncates the stored list");
+check(four.similarDescriptions(10, 20).length === 1, "short stored list is returned whole");
+check(four.similarDescriptions(8, 20).length === 0, "seed without a description yields no hits");
+check(!two.descriptionsAvailable, "build without descriptions keeps the channel off");
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);
