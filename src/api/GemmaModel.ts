@@ -8,9 +8,14 @@
 import { logInfo, logError } from "../utils/log.js";
 
 const QUERY_PREFIX = "task: search result | query: ";
-const GEMMA_MODEL_ID = "onnx-community/embeddinggemma-2-ONNX";
-/** Pinned so a re-export upstream can't silently shift the query space away from gemma.db. */
-const GEMMA_MODEL_REVISION = "daa72c51243991dfcaf9f9137d2c573d8f7790c0";
+/**
+ * onnx-community/embeddinggemma-2-ONNX (daa72c5) with its 262K vocabulary trimmed to what the
+ * corpus and common query languages use (scripts/trim-gemma-vocab.py); query vectors are
+ * identical, the tokenizer is ~180 MB smaller. Pinned so a re-upload can't silently shift the
+ * query space away from gemma.db.
+ */
+const GEMMA_MODEL_ID = "kintopp/embeddinggemma-2-text-rijksmuseum";
+const GEMMA_MODEL_REVISION = "72176ac849ad6755b2a93026261d03178aa0ccab";
 
 export class GemmaModel {
   // transformers.js model/tokenizer types are too broad to express usefully.

@@ -100,7 +100,7 @@ The Gemma database also holds a description-only vector per described artwork, e
 
 ### Technical details
 
-- **Embedding model:** EmbeddingGemma 2 (768 dimensions, Matryoshka-trained so a prefix of the vector is itself a usable embedding). Runtime inference via `@huggingface/transformers` (ONNX on CPU, int8 by default) loads the [`onnx-community/embeddinggemma-2-ONNX`](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) text tower only, pinned to a fixed revision so an upstream re-export cannot shift the query space.
+- **Embedding model:** EmbeddingGemma 2 (768 dimensions, Matryoshka-trained so a prefix of the vector is itself a usable embedding). Runtime inference via `@huggingface/transformers` (ONNX on CPU, int8 by default) loads the text tower only of [`kintopp/embeddinggemma-2-text-rijksmuseum`](https://huggingface.co/kintopp/embeddinggemma-2-text-rijksmuseum), a copy of [`onnx-community/embeddinggemma-2-ONNX`](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) whose vocabulary is trimmed to the tokens the corpus and common query languages use (identical query vectors, less memory), pinned to a fixed revision so a re-upload cannot shift the query space.
 - **Query embedding prefix:** queries are encoded as `task: search result | query: …`; the stored artwork texts were encoded as documents.
 - **Vector storage:** full vectors in plain SQLite tables, read by rowid for the exact rescoring step; the 384-dimensional prefixes are loaded into memory at startup.
 
