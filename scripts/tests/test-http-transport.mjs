@@ -261,6 +261,14 @@ try {
     const r = await raw(url, { method: "GET", headers: { accept: "text/event-stream" } });
     eq(r.status, 405, "GET returns 405");
     eq(r.headers.allow, "POST", "Allow names POST");
+    check(/\bAccept\b/.test(r.headers.vary ?? ""), "the 405 varies on Accept");
+  }
+  {
+    const r = await raw(url, { method: "GET", headers: { accept: "text/html,application/xhtml+xml" } });
+    eq(r.status, 200, "a browser GET gets the landing page");
+    check(r.text.includes("<title>Rijksmuseum MCP+</title>"), "the landing page is the HTML page");
+    check(/default-src 'none'/.test(r.headers["content-security-policy"] ?? ""), "the landing page carries a CSP");
+    check(/\bAccept\b/.test(r.headers.vary ?? ""), "the landing page varies on Accept");
   }
   {
     const page = await raw(url.replace("/mcp", "/similar/%ZZ"), { method: "GET" });
