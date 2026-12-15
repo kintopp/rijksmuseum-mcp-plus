@@ -5,6 +5,7 @@ import { SORT_COLUMNS, FILTER_ART_IDS_KEYS, type SortColumn, type BrowseSetRecor
 import { UsageStats } from "../utils/UsageStats.js";
 import { buildContentBlocks, mirrorWarningsToText, type JsonTextOptions, type TextBlock } from "../utils/responseShape.js";
 import { logInfo, logWarn, logError } from "../utils/log.js";
+import { envelopeClientFields } from "../utils/clientFields.js";
 
 export const ARTWORK_VIEWER_RESOURCE_URI = "ui://rijksmuseum/artwork-viewer.html";
 
@@ -542,8 +543,9 @@ export function createLogger(stats?: UsageStats) {
     fn: (...args: A) => Promise<R>
   ): (...args: A) => Promise<R> {
     return async (...args: A): Promise<R> => {
-      // Log tool input params (args[0]); skip args[1] which is MCP session metadata
+      // args[0] is the tool input; args[1] is the request context, whose envelope names a 2026-07-28 client.
       const input = args[0] && typeof args[0] === "object" ? args[0] : undefined;
+      const client = envelopeClientFields(args[1]);
       const start = performance.now();
       // `tool`/`ms`/`ok`/`input` are emitted as fields, not folded into the
       // message, so they stay filterable (@tool:, @ms:>500) and so
@@ -552,7 +554,7 @@ export function createLogger(stats?: UsageStats) {
         const result = await fn(...args);
         const ms = Math.round(performance.now() - start);
         const ok = !(result && typeof result === "object" && "isError" in result && (result as Record<string, unknown>).isError);
-        const fields = { tool: toolName, ms, ok, ...(input && { input }) };
+        const fields = { tool: toolName, ms, ok, ...client, ...(input && { input }) };
         if (ok) logInfo(toolName, fields);
         // No exception reached here, so !ok means an isError result — a rejected
         // input (bad filter combo, unknown vocabulary term), not a server
@@ -565,7 +567,7 @@ export function createLogger(stats?: UsageStats) {
         const ms = Math.round(performance.now() - start);
         const error = err instanceof Error ? err.message : String(err);
         // A cancelled call means the caller left or the deadline passed, not a server failure.
-        (axios.isCancel(err) ? logWarn : logError)(toolName, err, { tool: toolName, ms, ok: false, ...(input && { input }) });
+        (axios.isCancel(err) ? logWarn : logError)(toolName, err, { tool: toolName, ms, ok: false, ...client, ...(input && { input }) });
         stats?.record(toolName, ms, false);
         stats?.recordInput(toolName, canonicalInputKey(input, 300), ms);
         // Do NOT emit structuredContent here — a bare { error } fails SDK

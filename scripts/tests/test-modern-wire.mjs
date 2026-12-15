@@ -6,6 +6,11 @@
  * Modern requests carry MCP-Protocol-Version + Mcp-Method (+ Mcp-Name for
  * tools/call) headers and a params._meta envelope; there is no initialize.
  *
+ * Client logging: a modern tool call names its client from the envelope on its
+ * own log line; a legacy client is named once, on an `initialize` line. Failure
+ * modes: fields missing, the envelope's capability values leaking into the log,
+ * or a modern request also emitting an `initialize` line.
+ *
  * Run:  node scripts/tests/test-modern-wire.mjs
  * Requires: npm run build (runs against the fixture vocab DB)
  */
@@ -38,6 +43,9 @@ await new Promise((resolve, reject) => {
   const t = setTimeout(() => reject(new Error("HTTP server didn't start")), 30_000);
   child.stderr.on("data", (c) => { if (String(c).includes("listening on http://")) { clearTimeout(t); resolve(); } });
 });
+let stderr = "";
+child.stderr.on("data", (c) => { stderr += c; });
+const logLines = () => stderr.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
 const URL_ = `http://127.0.0.1:${PORT}/mcp`;
 async function post(headers, body) {
   const r = await fetch(URL_, {
@@ -128,6 +136,14 @@ try {
   check(next.includes(ACK) && !next.includes("Subscription limit reached"),
     "a listen stream is still accepted after 1024 dropped ones (disconnects tear streams down)");
 
+  const det1 = logLines().find((l) => l.tool === "get_artwork_details" && l.ok);
+  check(det1?.client === "modern-wire-test" && det1?.client_version === "0" && det1?.protocol === MODERN,
+    "a modern tool-call log line names the envelope's client, version and protocol");
+  check(JSON.stringify(det1?.capabilities) === JSON.stringify(["extensions"])
+    && JSON.stringify(det1?.extensions) === JSON.stringify(["io.modelcontextprotocol/ui"]),
+    "it logs capability and extension names only, not their values");
+  check(!logLines().some((l) => l.message === "initialize"), "modern requests log no initialize line");
+
   console.log("HTTP, legacy wire");
   const init = await post({}, { jsonrpc: "2.0", id: 1, method: "initialize",
     params: { protocolVersion: LEGACY, capabilities: {}, clientInfo: { name: "t", version: "0" } } });
@@ -135,6 +151,10 @@ try {
   const ll = await post({ "mcp-protocol-version": LEGACY }, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
   check(ll.body?.result?.tools?.length === TOOL_COUNT, `legacy tools/list returns ${TOOL_COUNT} tools`);
   check(ll.body?.result != null && !("ttlMs" in ll.body.result) && !("cacheScope" in ll.body.result), "legacy tools/list has no cache fields");
+  await new Promise((r) => setTimeout(r, 200));
+  const inits = logLines().filter((l) => l.message === "initialize");
+  check(inits.length === 1 && inits[0].level === "info" && inits[0].client === "t" && inits[0].client_version === "0"
+    && inits[0].protocol === LEGACY, "a legacy initialize logs one line naming its client");
 } finally {
   child.kill();
 }

@@ -28,6 +28,7 @@ import {
 import { registerAll, similarPages, enrichmentReviewPages, DEPLOY_STABLE_CACHE_HINT } from "./registration.js";
 import { isAllowedOrigin, parseMcpAllowedOrigins } from "./utils/origin.js";
 import { logInfo, logWarn, logError } from "./utils/log.js";
+import { clientFields, ENVELOPE_REVISION } from "./utils/clientFields.js";
 import { startIdleReclaim } from "./utils/idleReclaim.js";
 import { withResponseFraming, withResponseGuard } from "./utils/responseGuard.js";
 import { presignS3Get, s3CredentialsFromEnv } from "./utils/s3Presign.js";
@@ -246,6 +247,20 @@ const CACHE_HINTS: McpServerOptions["cacheHints"] = {
   "resources/list": DEPLOY_STABLE_CACHE_HINT,
 };
 
+// Stateless 2025 clients name themselves only in `initialize`, a request of its own
+// whose server closes holding that identity; the tool calls that follow carry none.
+// 2026-07-28 clients are named on each tool-call line instead (createLogger).
+function logInitialize(mcp: McpServer): McpServer {
+  const { server } = mcp;
+  server.onclose = () => {
+    const protocol = server.getNegotiatedProtocolVersion();
+    const info = server.getClientVersion();
+    if (!info || !protocol || protocol >= ENVELOPE_REVISION) return;
+    logInfo("initialize", clientFields(info, protocol, server.getClientCapabilities()));
+  };
+  return mcp;
+}
+
 function createServer(httpPort?: number): McpServer {
   // Same condition as the semantic_search / multimodal_search registration guards.
   const vectorSearch = !!(gemmaDb?.available && gemmaModel?.available && vocabDb?.available);
@@ -451,7 +466,7 @@ async function runHttp(): Promise<void> {
   // createMcpHandler invokes the factory per request, so every POST still gets
   // a fresh McpServer. 2026-07-28 requests are served statelessly; 2025-era
   // clients fall back to the SDK's `sessionIdGenerator: undefined` idiom.
-  const mcpHandler = createMcpHandler(() => createServer(port), {
+  const mcpHandler = createMcpHandler(() => logInitialize(createServer(port)), {
     // Fires for rejected client requests as well as serving failures.
     onerror: (err) => logWarn("MCP handler error", err),
   });
