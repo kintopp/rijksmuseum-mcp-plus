@@ -270,6 +270,12 @@ try {
     check(/default-src 'none'/.test(r.headers["content-security-policy"] ?? ""), "the landing page carries a CSP");
     check(/\bAccept\b/.test(r.headers.vary ?? ""), "the landing page varies on Accept");
   }
+  for (const [label, target] of [["/mcp", url], ["/health", url.replace("/mcp", "/health")]]) {
+    const r = await raw(target, { method: "GET", headers: { accept: "application/json" } });
+    eq(r.headers["x-content-type-options"], "nosniff", `${label} sends nosniff`);
+    eq(r.headers["strict-transport-security"], "max-age=31536000", `${label} sends HSTS without includeSubDomains`);
+    check(r.headers["x-powered-by"] === undefined, `${label} doesn't advertise Express`);
+  }
   {
     const page = await raw(url.replace("/mcp", "/similar/%ZZ"), { method: "GET" });
     eq(page.status, 400, "a bad page URL stays a 400");
