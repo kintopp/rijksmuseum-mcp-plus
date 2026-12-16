@@ -14,8 +14,8 @@ authors:
 repository-code: "https://github.com/kintopp/rijksmuseum-mcp-plus"
 url: "https://rijksmuseum-mcp-plus-production.up.railway.app/mcp"
 license: MIT
-version: "0.96"
-date-released: "2026-10-30"
+version: "0.97"
+date-released: "2026-12-16"
 keywords:
   - digital humanities
   - museum collections
