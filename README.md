@@ -10,7 +10,7 @@ The **rijksmuseum-mcp+** MCP server lets you explore the Rijksmuseum's artwork c
 
 > Please do not treat the data made available by this resource as current or authoritative. It is based on data copied from the Rijksmuseum on May 2nd, 2026. For current data, please always use the Rijksmuseum's own [search portal](https://www.rijksmuseum.nl/en/collection/) and [APIs](https://data.rijksmuseum.nl). Nor have the (in small part, LLM based) enrichments of the museum's provenance data been reviewed or endorsed by the Rijksmuseum. This is a technology demo that remains – by its nature – in active development.
 
-This MCP server was developed by the [Research and Infrastructure Support](https://rise.unibas.ch/en/) (RISE) group at the University of Basel. We are particularly interested in exploring the research opportunities, methodological risks, and technical challenges posed by retrieving and analysing data with LLMs. If you are interested in collaborating with us in this area, please [get in touch](mailto:rise@unibas.ch).
+This MCP server was developed by the [Research and Infrastructure Support](https://rise.unibas.ch/en/) (RISE) group at the University of Basel. We are particularly interested in exploring the research opportunities, methodological risks, and technical challenges posed by retrieving and analysing data with LLMs. Other cultural heritage MCP servers we have built include [Iconclass](https://github.com/kintopp/rijksmuseum-iconclass-mcp), [Books as Data](https://github.com/kintopp/books-as-data), and [Odeuropa](https://github.com/kintopp/odeuropa-eokg-mcp). If you would like to collaborate with us in this area, please [get in touch](mailto:rise@unibas.ch).
 
 ## Features
 
