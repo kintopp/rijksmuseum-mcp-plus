@@ -146,3 +146,5 @@ Collection data and images are provided by the **[Rijksmuseum, Amsterdam](https:
 ## License
 
 The software in this project is licensed under the [MIT License](LICENSE).
+
+[![Glama MCP server](https://glama.ai/mcp/servers/kintopp/rijksmuseum-mcp-plus/badges/score.svg)](https://glama.ai/mcp/servers/kintopp/rijksmuseum-mcp-plus)
