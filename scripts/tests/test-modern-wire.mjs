@@ -65,6 +65,9 @@ try {
   const d = await modern("server/discover", { supportedVersions: [MODERN] });
   check(d.status === 200 && d.body?.result?.supportedVersions?.includes(MODERN), "server/discover advertises 2026-07-28");
   check(d.body?.result?._meta?.["io.modelcontextprotocol/serverInfo"]?.name === "rijksmuseum-mcp+", "serverInfo relocated into _meta");
+  const caps = d.body?.result?.capabilities;
+  check(caps?.tools?.listChanged === false && caps?.resources?.listChanged === false,
+    "server/discover advertises listChanged: false (the cache TTL is the only freshness signal)");
 
   const list = await modern("tools/list", {});
   const names = list.body?.result?.tools?.map((t) => t.name) ?? [];
@@ -110,6 +113,8 @@ try {
   // Concurrency: the ChatGPT bridge fires overlapping calls.
   const many = await Promise.all(Array.from({ length: 8 }, () => modern("tools/list", {})));
   check(many.every((r) => r.status === 200), "8 concurrent modern requests all succeed");
+  const order = (r) => (r.body?.result?.tools ?? []).map((t) => t.name).join(",");
+  check(many.every((r) => order(r) === order(list)), "tools/list order is the same on every request (cacheable list)");
 
   // A listen stream the client abandons must be torn down, or it stays
   // registered and its keep-alive queues chunks forever (heap leak). The

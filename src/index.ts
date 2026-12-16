@@ -274,7 +274,9 @@ function createServer(httpPort?: number): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION, title: "Rijksmuseum MCP+" },
     {
-      capabilities: { tools: {}, resources: {} },
+      // Explicit false: the SDK fills a missing listChanged with true, and this stateless
+      // server never sends list_changed, so the cache TTL is the only freshness signal.
+      capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
       cacheHints: vectorSearch ? CACHE_HINTS : undefined,
       instructions:
         "Rijksmuseum collection explorer — circa 834,000 artworks from antiquity to the present day " +
