@@ -1,5 +1,6 @@
 /**
- * Origin validation for the /mcp endpoint (DNS-rebinding mitigation).
+ * Origin and Host validation for the /mcp endpoint, and the HTTP bind address
+ * (DNS-rebinding mitigation).
  *
  * Spec: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
  *   "Servers MUST validate the Origin header on all incoming connections to
@@ -18,13 +19,14 @@
 const DEFAULT_WEB_HOST_PATTERNS: readonly RegExp[] = [
   /^claude\.ai$/i,
   /^.+\.claude\.ai$/i,
+  /^claude\.com$/i,
+  /^.+\.claude\.com$/i,
   /^chatgpt\.com$/i,
   /^.+\.chatgpt\.com$/i,
+  /^openai\.com$/i,
   /^.+\.openai\.com$/i,
   /^mistral\.ai$/i,
   /^.+\.mistral\.ai$/i,
-  /^unibas\.ch$/i,
-  /^.+\.unibas\.ch$/i,
 ];
 
 export type OriginAllowlist = "*" | RegExp[];
@@ -96,4 +98,42 @@ export function isAllowedOrigin(
 
   if (allowlist === "*") return true;
   return allowlist.some(re => re.test(u.hostname));
+}
+
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+const LOOPBACK_BINDS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+/** An empty list means the Host check is off. */
+export function isAllowedHost(hostHeader: string | undefined, allowedHosts: string[]): boolean {
+  if (allowedHosts.length === 0) return true;
+  if (!hostHeader) return false;
+  let hostname: string;
+  try { hostname = new URL(`http://${hostHeader}`).hostname; } catch { return false; }
+  return allowedHosts.some(h => h.toLowerCase() === hostname);
+}
+
+/**
+ * Where to listen. `undefined` keeps Node's default (all interfaces, IPv6
+ * included), which hosted runs need: Railway's edge reaches the container over
+ * IPv6. A local run binds loopback (spec SHOULD). MCP_BIND_HOST (not HOST,
+ * which shells and toolchains set) overrides both.
+ */
+export function resolveBindHost(env: NodeJS.ProcessEnv): string | undefined {
+  const override = env.MCP_BIND_HOST?.trim();
+  if (override) return override;
+  return env.RAILWAY_PUBLIC_DOMAIN?.trim() ? undefined : "127.0.0.1";
+}
+
+/**
+ * Hosts /mcp answers to: MCP_ALLOWED_HOSTS and the Railway domain, plus
+ * loopback; with none configured, loopback only when the bind is loopback.
+ * Empty (non-loopback bind, nothing configured) turns the check off.
+ */
+export function resolveAllowedHosts(env: NodeJS.ProcessEnv, bindHost: string | undefined): string[] {
+  const configured = [
+    ...(env.MCP_ALLOWED_HOSTS ?? "").split(",").map(s => s.trim()).filter(Boolean),
+    env.RAILWAY_PUBLIC_DOMAIN?.trim(),
+  ].filter((h): h is string => !!h);
+  if (configured.length) return [...configured, ...LOOPBACK_HOSTS];
+  return bindHost !== undefined && LOOPBACK_BINDS.has(bindHost) ? [...LOOPBACK_HOSTS] : [];
 }

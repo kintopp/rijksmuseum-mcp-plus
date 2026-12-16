@@ -12,7 +12,11 @@
  * body in the logs; a blocked Origin able to write those log lines; another
  * route's error reported as a JSON-RPC parse error; /debug/memory losing
  * heapAfterMajorGc, the leak signal after a deploy; a gate's log line written to
- * bare stderr, so MCP_ALLOWED_ORIGINS=* shows up under @level:error on every boot.
+ * bare stderr, so MCP_ALLOWED_ORIGINS=* shows up under @level:error on every boot;
+ * a local run listening beyond loopback or answering a foreign Host on /mcp (DNS
+ * rebinding); the Host check reaching /health, which Railway probes with its own
+ * Host; a hosted run refusing its Railway domain; a foreign preflight refused
+ * under MCP_ALLOWED_ORIGINS=*.
  *
  * withResponseGuard (real createMcpHandler and toNodeHandler over real HTTP,
  * since the adapter's unconditional writeHead and its abort path are the hazards):
@@ -323,6 +327,31 @@ console.log("gate logging");
     eq(entries.find((e) => e.message === "MCP blocked IP rejected")?.level, "warn", "so is a blocked IP's refusal");
     eq(entries.filter((e) => e.level === "error").length, 0, "and neither reaches @level:error");
   } finally { gated.child.kill("SIGKILL"); }
+}
+
+// ── Host check and bind ───────────────────────────────────────────
+console.log("Host check and bind");
+{
+  const port = Number(PORT) + 3;
+  const local = await boot(port, [], { RAILWAY_PUBLIC_DOMAIN: "", MCP_BIND_HOST: "", MCP_ALLOWED_HOSTS: "" });
+  try {
+    const listen = local.stderr.split("\n").map((l) => { try { return JSON.parse(l); } catch { return {}; } }).find((e) => /listening on/.test(e.message ?? ""));
+    eq(listen?.bindHost, "127.0.0.1", "a local run binds 127.0.0.1");
+    eq((await raw(`http://127.0.0.1:${port}/mcp`, { headers: { ...modernHeaders("tools/list"), host: "evil.example.com" }, body: modernBody("tools/list") })).status, 403, "a foreign Host on /mcp is 403");
+    eq((await raw(`http://127.0.0.1:${port}/mcp`, { headers: { ...modernHeaders("tools/list"), host: `localhost:${port}` }, body: modernBody("tools/list") })).status, 200, "Host localhost on /mcp is 200");
+    eq((await raw(`http://127.0.0.1:${port}/health`, { method: "GET", headers: { host: "evil.example.com" } })).status, 200, "/health ignores the Host");
+  } finally { local.child.kill("SIGKILL"); }
+
+  const hostedPort = Number(PORT) + 4;
+  const hosted = await boot(hostedPort, [], { RAILWAY_PUBLIC_DOMAIN: "rijks.example.test", MCP_ALLOWED_ORIGINS: "*", MCP_BIND_HOST: "" });
+  try {
+    const at = `http://127.0.0.1:${hostedPort}/mcp`;
+    eq((await raw(at, { headers: { ...modernHeaders("tools/list"), host: "rijks.example.test" }, body: modernBody("tools/list") })).status, 200, "hosted: the Railway domain is an allowed Host");
+    eq((await raw(at, { headers: { ...modernHeaders("tools/list"), host: "evil.example.com" }, body: modernBody("tools/list") })).status, 403, "hosted: a foreign Host is 403");
+    eq((await raw(at, { headers: { ...modernHeaders("tools/list"), origin: "http://evil.example.com" }, body: modernBody("tools/list") })).status, 200, "hosted with *: a foreign Origin is served");
+    const pre = await raw(at, { method: "OPTIONS", headers: { origin: "http://evil.example.com", "access-control-request-method": "POST", "access-control-request-headers": "content-type, accept, mcp-protocol-version" } });
+    check(pre.status >= 200 && pre.status < 300 && pre.headers["access-control-allow-origin"] !== undefined, `hosted with *: a foreign preflight passes (got ${pre.status}, ${pre.headers["access-control-allow-origin"]})`);
+  } finally { hosted.child.kill("SIGKILL"); }
 }
 
 // ── withResponseGuard through toNodeHandler ───────────────────────

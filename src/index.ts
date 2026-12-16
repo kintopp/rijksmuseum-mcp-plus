@@ -26,7 +26,7 @@ import {
   type DbHandle,
 } from "./utils/MemoryStats.js";
 import { registerAll, similarPages, enrichmentReviewPages, DEPLOY_STABLE_CACHE_HINT } from "./registration.js";
-import { isAllowedOrigin, parseMcpAllowedOrigins } from "./utils/origin.js";
+import { isAllowedHost, isAllowedOrigin, parseMcpAllowedOrigins, resolveAllowedHosts, resolveBindHost } from "./utils/origin.js";
 import { logInfo, logWarn, logError } from "./utils/log.js";
 import { clientFields, ENVELOPE_REVISION } from "./utils/clientFields.js";
 import { startIdleReclaim } from "./utils/idleReclaim.js";
@@ -440,9 +440,28 @@ async function runHttp(): Promise<void> {
   // Spec: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
   // Allow categories: missing Origin (CLI/stdio), non-web schemes (app://,
   // chrome-extension://, file://, "null"), localhost/loopback, and the
-  // configured web-host allowlist. Defaults cover claude.ai / chatgpt.com /
-  // *.openai.com; override via MCP_ALLOWED_ORIGINS (comma-separated, or "*"
-  // to disable web-host checking).
+  // configured web-host allowlist. Defaults cover claude.ai, claude.com,
+  // chatgpt.com, openai.com and mistral.ai with subdomains; override via
+  // MCP_ALLOWED_ORIGINS (comma-separated, or "*" to disable web-host checking).
+  //
+  // The Host check runs first, on /mcp only: Railway's health probe sends its
+  // own Host. It guards a local run, where a rebound page still sends its own
+  // name as Host.
+  const bindHost = resolveBindHost(process.env);
+  const mcpAllowedHosts = resolveAllowedHosts(process.env, bindHost);
+  if (mcpAllowedHosts.length === 0) {
+    logWarn("MCP Host validation disabled", undefined, { bindHost, setting: "no MCP_ALLOWED_HOSTS" });
+  }
+  app.use("/mcp", (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (isAllowedHost(req.get("host"), mcpAllowedHosts)) {
+      next();
+      return;
+    }
+    res.status(403).json({
+      jsonrpc: "2.0",
+      error: { code: -32000, message: "Host not allowed" },
+    });
+  });
   const mcpOriginAllowlist = parseMcpAllowedOrigins(process.env.MCP_ALLOWED_ORIGINS);
   if (mcpOriginAllowlist === "*") {
     logWarn("MCP origin validation disabled", undefined, { setting: "MCP_ALLOWED_ORIGINS=*" });
@@ -632,12 +651,16 @@ async function runHttp(): Promise<void> {
   // cold-page cost, but it completes within the /mcp 30s safety net, and the
   // find_similar caches build lazily on first use regardless.
 
-  httpServer = app.listen(port, () => {
-    logInfo(`Rijksmuseum MCP server listening on http://localhost:${port}`);
+  const onListening = () => {
+    const address = httpServer?.address();
+    logInfo(`Rijksmuseum MCP server listening on http://localhost:${port}`, {
+      bindHost: typeof address === "object" && address ? address.address : bindHost,
+    });
     logInfo(`  MCP endpoint: POST /mcp`);
     logInfo(`  Health:       GET  /health`);
     logInfo(`  Ready:        GET  /ready`);
-  });
+  };
+  httpServer = bindHost === undefined ? app.listen(port, onListening) : app.listen(port, bindHost, onListening);
 
   // Background warm-up: cheap steps only — vocab core pages (~20ms), the Gemma
   // first inference and the chunked (yielding) Gemma coarse-index load. Not

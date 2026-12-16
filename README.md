@@ -39,7 +39,7 @@ For more complex queries and sample responses, see the [research scenarios](docs
 
 ### Hosted
 
-The easiest way to start is to install the Rijksmuseum MCP+ plugin. It adds the hosted version of the server as a connector (shown as "Rijksmuseum"), together with the [research skill](#research-skill) that tells the AI assistant how to use it. The server needs no account or sign-in information. Note: If you are on a free subscription plan to a commercial AI provider, such as ChatGPT or Claude, the use of any MCP server will consume your free usage fairly quickly.
+The easiest way to start is to install the Rijksmuseum MCP+ plugin. It adds the hosted version of the server as a connector (shown as "Rijksmuseum"), together with the [research skill](#research-skill) that tells the AI assistant how to use it. The server needs no account or sign-in information. The public deployment accepts requests from any web origin, because the server only reads. A copy you run yourself checks the Origin and Host headers by default (see the [technical guide](docs/technical-guide.md)). Note: If you are on a free subscription plan to a commercial AI provider, such as ChatGPT or Claude, the use of any MCP server will consume your free usage fairly quickly.
 
 **Claude** ([claude.ai](https://claude.ai), or the Claude [desktop app](https://claude.com/download)): *// recommended*
 
