@@ -81,6 +81,7 @@
   },
   "overrides": {
     "onnxruntime-node": "1.24.3",
-    "adm-zip": "0.6.1"
+    "adm-zip": "0.6.1",
+    "semver": "^7.8.6"
   }
 }
