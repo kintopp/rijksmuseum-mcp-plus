@@ -73,6 +73,8 @@ export const semanticSearchCache = new ResponseCache<ToolResponse | StructuredTo
 export const semanticInflight = new Map<string, Promise<ToolResponse | StructuredToolResponse>>();
 export const multimodalSearchCache = new ResponseCache<ToolResponse | StructuredToolResponse>(500, CACHE_TTL_MS);
 export const multimodalInflight = new Map<string, Promise<ToolResponse | StructuredToolResponse>>();
+export const transcriptionTopicCache = new ResponseCache<ToolResponse | StructuredToolResponse>(300, CACHE_TTL_MS);
+export const transcriptionTopicInflight = new Map<string, Promise<ToolResponse | StructuredToolResponse>>();
 
 /** Stdio-mode temp HTML files (find_similar, enrichment review). Swept on same 30-min TTL. */
 const tempPageFiles = new Map<string, number>(); // path → createdAt

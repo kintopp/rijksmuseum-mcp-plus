@@ -55,6 +55,7 @@ const VERBS = {
   provenance:   { tool: "search_provenance",     pos: "party",        list: "results",  total: "totalArtworks", page: "offset", cap: "maxResults", alt: { creditLineQuery: "creditLineResults" }, aside: ["facets"] },
   inscriptions: { tool: "search_inscriptions",   pos: "text",         list: "results",  total: "totalConfirmed", page: "offset", cap: "maxResults" },
   transcriptions: { tool: "search_transcriptions", pos: "query",      list: "results",  total: "totalResults",  page: "offset", cap: "maxResults" },
+  "transcription-topics": { tool: "semantic_search_transcriptions", pos: "query", list: "results", total: "returnedCount", page: "offset", cap: "maxResults" },
   details:      { tool: "get_artwork_details",   pos: "objectNumber", single: true },
   conservation: { tool: "get_conservation_history", pos: "objectNumber", single: true },
   bibliography: { tool: "get_artwork_bibliography", pos: "objectNumber", list: "entries", total: "total", page: "full" },

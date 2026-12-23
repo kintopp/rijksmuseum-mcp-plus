@@ -42,6 +42,7 @@ export const TOOL_LIMITS = {
   search_provenance:   { max: 50,  default: 1 },
   search_inscriptions: { max: 100, default: 20 },
   search_transcriptions: { max: 50, default: 15 },
+  semantic_search_transcriptions: { max: 50, default: 10 },
   browse_set:          { max: 50,  default: 10 },
   get_recent_changes:  { max: 50,  default: 10 },
   find_similar:        { max: 50,  default: 20 },

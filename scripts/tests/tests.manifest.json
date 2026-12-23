@@ -118,6 +118,16 @@
     ],
     "purpose": "transcript folding, query syntax, build-transcriptions-db.mjs and search_transcriptions on fixture DBs"
   },
+  "test-transcription-vectors.mjs": {
+    "category": "ci",
+    "class": "gate",
+    "status": "promoted",
+    "runtime": "node",
+    "requires": [
+      "dist"
+    ],
+    "purpose": "semantic_search_transcriptions ranking, filters, passages and depicts on synthetic vectors with a stub query model"
+  },
   "test-s3-presign.mjs": {
     "category": "base",
     "class": "gate",

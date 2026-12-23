@@ -67,6 +67,7 @@ const EXPECTED = {
   search_provenance: READ_CLOSED,
   search_inscriptions: READ_CLOSED,
   search_transcriptions: READ_CLOSED,
+  semantic_search_transcriptions: READ_CLOSED,
   get_recent_changes: READ_OPEN,      // live OAI-PMH
   list_curated_sets: READ_CLOSED,
   browse_set: READ_CLOSED,
