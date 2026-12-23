@@ -31,6 +31,9 @@ const LABELS = [
 const WORKS = [
   "iiif_id,object_number,title,rights",
   'iiif-fx-1,FX-1,"A title, with ""quotes""\nand a line break",open',
+  "iiif-fx-3,FX-3,Proclamation,open",
+  "iiif-fx-6,FX-6,Cover,open",
+  "iiif-fx-7,FX-7,Map,open",
   "iiif-fx-9,FX-9,In copyright,restricted",
 ];
 

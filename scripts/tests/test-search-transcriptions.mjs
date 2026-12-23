@@ -37,6 +37,12 @@ await test("cleans tables, entities and LaTeX, and leaves money alone", () => {
   assert.equal(cleanTranscription("from $5 to $10"), "from $5 to $10");
 });
 
+await test("removed tags do not join words", () => {
+  assert.equal(cleanTranscription("eerste<br>tweede<br/>\nder-<br>de"), "eerste\ntweede\nder-\nde");
+  assert.equal(indexText(cleanTranscription("nul<div>een</div><div>twee</div>drie<img src=\"x\">vier")), "nul een twee drie vier");
+  assert.equal(cleanTranscription("Lijst<table><tr><th>Prijs</th><td>12</td></tr></table>"), "Lijst\nPrijs | 12");
+});
+
 // ── Query syntax ──
 const fts = (q, mode = "all") => queryMatch(parseTranscriptQuery(q), mode);
 await test("compiles words, phrases, stems and alternatives", () => {
@@ -63,6 +69,19 @@ await test("builder refuses an image without an object number", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /no object number, e\.g\. nope/);
   assert.equal(fs.existsSync(path.join(dir, "t.db")), false);
+  fs.rmSync(dir, { recursive: true });
+});
+
+await test("builder keeps only images listed as open when given --works", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "transcriptions-"));
+  const [texts, works, out] = ["t.jsonl", "w.csv", "t.db"].map((f) => path.join(dir, f));
+  fs.writeFileSync(texts, ["open", "blank", "absent"].map((id) => JSON.stringify({ iiif_id: id, object_number: id, text: "x" })).join("\n"));
+  fs.writeFileSync(works, "iiif_id,object_number,rights\nopen,open,open\nblank,blank,\n");
+  const build = (...extra) => spawnSync(process.execPath, [BUILDER, "--texts", texts, "--works", works, "--out", out, ...extra], { encoding: "utf8" }).stdout;
+  const strict = build();
+  assert.match(strict, /: 1 images/);
+  assert.match(strict, /Left out 2 image\(s\) without rights/);
+  assert.match(build("--include-restricted"), /: 3 images/);
   fs.rmSync(dir, { recursive: true });
 });
 

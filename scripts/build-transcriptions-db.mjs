@@ -13,8 +13,8 @@
  *           document_type_2 (second most likely type), contains ("a; b; c"). An image
  *           listed here without a transcription is kept, so it can be found by its labels.
  * --works   CSV with iiif_id, object_number and rights (printed-document-candidates.csv).
- *           Fills in missing object numbers. Images whose rights are not "open" are
- *           left out unless --include-restricted is given.
+ *           Fills in missing object numbers. Images whose rights are not "open", or
+ *           that have no rights here, are left out unless --include-restricted is given.
  *
  * Values in --texts win over --labels, and --labels over --works. An image without an
  * object number is an error: it could not be linked to the catalogue.
@@ -89,12 +89,15 @@ for await (const line of readline.createInterface({ input: fs.createReadStream(o
 
 const images = [];
 const missing = [];
-let restricted = 0;
+let restricted = 0, unknownRights = 0;
 for (const iiifId of new Set([...texts.keys(), ...labels.keys()])) {
   const t = texts.get(iiifId);
   const l = labels.get(iiifId);
   const w = works.get(iiifId);
-  if (w?.rights && w.rights !== "open" && !opts["include-restricted"]) { restricted++; continue; }
+  if (opts.works && w?.rights !== "open" && !opts["include-restricted"]) {
+    if (w?.rights) restricted++; else unknownRights++;
+    continue;
+  }
   const pick = (key) => t?.[key] || l?.[key] || null;
   const objectNumber = pick("object_number") ?? w?.object_number;
   if (!objectNumber) { missing.push(iiifId); continue; }
@@ -184,3 +187,4 @@ fs.renameSync(tmp, opts.out);
 const gaps = images.filter((i) => i.hasGaps).length;
 console.log(`${opts.out}: ${images.length} images, ${transcribed} transcribed (${gaps} with gaps), ${(fs.statSync(opts.out).size / 1e6).toFixed(1)} MB`);
 if (restricted) console.log(`Left out ${restricted} image(s) whose rights are not open.`);
+if (unknownRights) console.log(`Left out ${unknownRights} image(s) without rights in ${opts.works}.`);

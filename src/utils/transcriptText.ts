@@ -56,9 +56,12 @@ const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">
 export function cleanTranscription(raw: string): string {
   return raw
     .replace(/\r\n?/g, "\n")
-    .replace(/<\/td>\s*<td[^>]*>|<\/th>\s*<th[^>]*>/gi, " | ")
+    .replace(/<\/t[dh]>\s*<t[dh]\b[^>]*>/gi, " | ")
     .replace(/<\/tr>/gi, "\n")
-    .replace(/<\/?(?:table|thead|tbody|tr|td|th|img|div|br)\b[^>]*>/gi, "")
+    // Tags that separate words must leave white space behind.
+    .replace(/\n?<(?:table|div)\b[^>]*>|<(?:\/div|br)\b[^>]*>\n?/gi, "\n")
+    .replace(/<img\b[^>]*>/gi, " ")
+    .replace(/<\/?(?:table|thead|tbody|tr|td|th)\b[^>]*>/gi, "")
     .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => ENTITIES[e])
     // Only spans that carry LaTeX, or that the model padded with spaces: "$5 and $10" is money.
     .replace(/\$([^$\n]{0,200})\$/g, (span: string, body: string) =>
