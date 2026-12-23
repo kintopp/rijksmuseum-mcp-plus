@@ -13,6 +13,7 @@
  * rendering are covered offline by the gate tests test-cli-usage.mjs / test-cli-render.mjs.
  */
 import { runCli as runCliChild, jsonlRows } from "./cli-fixture.mjs";
+import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 import { existsSync, statSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,7 +29,9 @@ function section(name) {
   console.log(`\n${"═".repeat(60)}\n  ${name}\n${"═".repeat(60)}`);
 }
 
-const runCli = (args, timeout = 90000) => runCliChild(args, { timeout });
+// A fixture, so that search_transcriptions registers without a real transcriptions.db.
+const env = { TRANSCRIPTIONS_DB_PATH: buildTranscriptionsFixture("fixture-cli-transcriptions.db") };
+const runCli = (args, timeout = 90000) => runCliChild(args, { env, timeout });
 
 // ── 1. tools --json (capabilities dump; excludes viewer tools) ──────────────────
 section("1. tools --json");
@@ -37,7 +40,7 @@ section("1. tools --json");
   assert(r.code === 0, "exit 0");
   let tools = [];
   try { tools = JSON.parse(r.stdout); } catch { /* fail below */ }
-  assert(Array.isArray(tools) && tools.length === 16, `16 in-scope tools (got ${tools.length})`);
+  assert(Array.isArray(tools) && tools.length === 17, `17 in-scope tools (got ${tools.length})`);
   const names = new Set(tools.map((t) => t.name));
   assert(names.has("search_artwork") && names.has("find_similar") && names.has("search_inscriptions"), "includes search_artwork + find_similar + search_inscriptions");
   const viewer = ["get_artwork_image", "navigate_viewer", "remount_viewer", "poll_viewer_commands"];
@@ -133,7 +136,7 @@ section("9. tools --compact");
   assert(r.code === 0, "exit 0");
   let manifest = [];
   try { manifest = JSON.parse(r.stdout); } catch { /* fail below */ }
-  assert(Array.isArray(manifest) && manifest.length === 16, `16 in-scope tools (got ${manifest.length})`);
+  assert(Array.isArray(manifest) && manifest.length === 17, `17 in-scope tools (got ${manifest.length})`);
   const search = manifest.find((m) => m.tool === "search_artwork");
   assert(search && search.verb === "search" && search.positional === "query", "search entry: verb + positional");
   assert(search && search.result === "results" && search.page === "offset", "search entry: result/list key + paging");
