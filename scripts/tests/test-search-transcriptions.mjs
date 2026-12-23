@@ -132,6 +132,12 @@ await test("contains is AND-combined and reaches images without a transcription"
   assert.deepEqual(found(r), ["FX-7"]);
   assert.equal(r.results[0].transcribed, false);
 });
+await test("a count that includes images without a transcription is not set against the transcribed ones", async () => {
+  const labels = await call({ contains: ["caption or lettering"] });
+  assert.match(labels.summary, /^2 images matching the filters, of 4 in the transcription database \(3 transcribed so far\)\./);
+  assert.deepEqual([labels.allImages, labels.transcribedImages], [4, 3]);
+  assert.match((await call({ query: "haarlem" })).summary, /^1 image matching haarlem, of 3 transcribed so far\./);
+});
 await test("unknown label lists the ones in use", async () => {
   assert.match((await call({ documentType: "krant" })).warnings[0], /'krant'.*newspaper/);
 });

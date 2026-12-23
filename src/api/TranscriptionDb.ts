@@ -49,6 +49,8 @@ export class TranscriptionDb {
   private dbPath_: string | null = null;
   readonly documentTypes: string[] = [];
   readonly containsLabels: string[] = [];
+  /** All images, with or without a transcription. */
+  readonly imageCount: number = 0;
   readonly transcribedCount: number = 0;
 
   constructor() {
@@ -69,10 +71,11 @@ export class TranscriptionDb {
       }
       this.documentTypes = db.prepare("SELECT DISTINCT document_type FROM image_document_types ORDER BY 1").pluck().all() as string[];
       this.containsLabels = db.prepare("SELECT DISTINCT label FROM image_contains ORDER BY 1").pluck().all() as string[];
+      this.imageCount = Number(meta.get("image_count"));
       this.transcribedCount = Number(meta.get("transcribed_count"));
       this.db = db;
       this.dbPath_ = dbPath;
-      logInfo(`Transcription DB loaded: ${dbPath} (${meta.get("image_count")} images, ${this.transcribedCount} transcribed)`);
+      logInfo(`Transcription DB loaded: ${dbPath} (${this.imageCount} images, ${this.transcribedCount} transcribed)`);
     } catch (err) {
       logError("Failed to open Transcription DB", err);
     }

@@ -423,7 +423,9 @@ export const TranscriptionSearchOutput = {
   matchMode: z.enum(["all", "any"]).optional()
     .describe("all: every query word occurs in each result. any: at least one does. Absent without a query."),
   transcribedImages: z.number().int().nonnegative()
-    .describe("Images transcribed so far: the denominator for any count from this tool."),
+    .describe("Images transcribed so far: the denominator for a count with a query."),
+  allImages: z.number().int().nonnegative()
+    .describe("All images in the transcription database: the denominator for a count without a query, which includes images that were classified but not transcribed."),
   results: z.array(z.object({
     objectNumber: z.string(),
     title: z.string(),

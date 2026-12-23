@@ -190,14 +190,18 @@ export function registerTranscriptionsTools(
         totalResults: images.length,
         ...(found.matchMode && { matchMode: found.matchMode }),
         transcribedImages: transcriptionDb.transcribedCount,
+        allImages: transcriptionDb.imageCount,
         results,
         ...(warnings.length > 0 && { warnings }),
       };
 
-      const what = args.query ? `matching ${args.query}` : "matching the filters";
+      // Labels and catalogue filters also match images that were classified but not transcribed.
+      const transcribed = `${transcriptionDb.transcribedCount.toLocaleString()} transcribed so far`;
+      const matching = args.query
+        ? `matching ${args.query}, of ${transcribed}`
+        : `matching the filters, of ${transcriptionDb.imageCount.toLocaleString()} in the transcription database (${transcribed})`;
       const lines = [
-        `${pluralize(images.length, "image")} ${what}, of ${transcriptionDb.transcribedCount.toLocaleString()} transcribed so far. ` +
-        "Machine readings, not proofread.",
+        `${pluralize(images.length, "image")} ${matching}. Machine readings, not proofread.`,
       ];
       results.forEach((r, i) => {
         lines.push("", formatSearchLine(r, offset + i));
