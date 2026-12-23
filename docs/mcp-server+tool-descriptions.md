@@ -6,7 +6,7 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 
 ## Server Description
 
-> Rijksmuseum collection explorer — circa 834,000 artworks from antiquity to the present day spanning paintings, prints, drawings, photographs, furniture, ceramics, textiles, and more.
+> Rijksmuseum collection explorer — circa 834,000 artworks from antiquity to the present day.
 >
 > Search uses a vocabulary database. Filters combine freely except proximity search (see Place filters); array values are AND-combined. Vocabulary labels are bilingual (English/Dutch) — fall back to the Dutch term when an English query returns nothing (e.g. 'fotograaf' for 'photographer').
 >
@@ -20,11 +20,11 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 >
 > Two free-text corpora are searchable through search_artwork: descriptions (Dutch, cataloguer-written, ~61% coverage) and curatorialNarrative (English wall text, ~14K works). When neither corpus carries the relevant language, prefer semantic_search.
 >
-> The text of printed documents (newspapers, pamphlets, title pages), read by machine, is searchable through search_transcriptions.
+> Machine-read text of printed documents: search_transcriptions (words).
 >
-> Search modes: search_artwork for structured filters, semantic_search for free-text concepts, multimodal_search for what artworks show (images, text, Iconclass), find_similar for artwork-to-artwork similarity from a known objectNumber. For aggregate counts and distributions, use collection_stats instead of looping search_artwork calls.
+> Search modes: search_artwork for structured filters, semantic_search for free-text concepts, multimodal_search for what artworks show (images, text, Iconclass), find_similar for artwork-to-artwork similarity from a known objectNumber. For counts and distributions, use collection_stats instead of looping search_artwork.
 >
-> Specialised tools cover provenance, bibliography, conservation, curated sets, and OAI-PMH deltas — see their descriptions for routing.
+> Specialised tools cover provenance, bibliography, conservation, curated sets, and OAI-PMH deltas — see their descriptions.
 
 ---
 

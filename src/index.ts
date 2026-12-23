@@ -292,8 +292,7 @@ function createServer(httpPort?: number): McpServer {
       capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
       cacheHints: vectorSearch ? CACHE_HINTS : undefined,
       instructions:
-        "Rijksmuseum collection explorer — circa 834,000 artworks from antiquity to the present day " +
-        "spanning paintings, prints, drawings, photographs, furniture, ceramics, textiles, and more.\n\n" +
+        "Rijksmuseum collection explorer — circa 834,000 artworks from antiquity to the present day.\n\n" +
 
         "Search uses a vocabulary database. Filters combine freely except proximity search (see Place filters); " +
         "array values are AND-combined. " +
@@ -319,8 +318,7 @@ function createServer(httpPort?: number): McpServer {
         (vectorSearch ? " When neither corpus carries the relevant language, prefer semantic_search." : "") + "\n\n" +
 
         (transcriptionDb?.available && vocabDb?.available
-          ? "The text of printed documents (newspapers, pamphlets, title pages), read by machine, is searchable " +
-            "through search_transcriptions.\n\n"
+          ? "Machine-read text of printed documents: search_transcriptions (words).\n\n"
           : "") +
 
         (vectorSearch
@@ -328,10 +326,10 @@ function createServer(httpPort?: number): McpServer {
             "multimodal_search for what artworks show (images, text, Iconclass), "
           : "Search modes: search_artwork for structured filters, ") +
         "find_similar for artwork-to-artwork similarity from a known objectNumber. " +
-        "For aggregate counts and distributions, use collection_stats instead of looping search_artwork calls.\n\n" +
+        "For counts and distributions, use collection_stats instead of looping search_artwork.\n\n" +
 
         "Specialised tools cover provenance, bibliography, conservation, curated sets, and OAI-PMH deltas — " +
-        "see their descriptions for routing.",
+        "see their descriptions.",
     }
   );
 
