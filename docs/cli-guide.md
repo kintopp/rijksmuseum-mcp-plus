@@ -258,6 +258,7 @@ $ node scripts/cli.mjs --show-call search --query "tulip" --type print --max 10
 | `provenance` | `search_provenance` | `party` | `--max` | `results` | offset |
 | `inscriptions` | `search_inscriptions` | `text` | `--max` | `results` | offset |
 | `transcriptions` | `search_transcriptions` | `query` | `--max` | `results` | offset |
+| `transcription-topics` | `semantic_search_transcriptions` | `query` | `--max` | `results` | offset |
 | `details` | `get_artwork_details` | `objectNumber` | — (single) | — | — |
 | `bibliography` | `get_artwork_bibliography` | `objectNumber` | `--full` | `entries` | — |
 | `citing` | `find_artworks_citing_publication` | `publication` | `--full` | `artworks` | — |
@@ -414,6 +415,19 @@ node scripts/cli.mjs transcriptions "haarlem|haerlem* courant*" --documentType n
 
 # The full transcription of one work
 node scripts/cli.mjs transcriptions --objectNumber RP-P-OB-89.028 --fields text
+```
+
+---
+
+### `transcription-topics` → `semantic_search_transcriptions`
+
+Finds printed documents by what their machine-read text is about. The query can be in modern English or Dutch;
+each result carries the closest `passage`. Add `--depicts` only when the picture matters too. Always returns the
+nearest documents, so read the passage. Needs a transcription database with vectors, and the Gemma database and model.
+
+```bash
+node scripts/cli.mjs transcription-topics "failed Spanish siege of a town" --max 5 --fields objectNumber,title,passage
+node scripts/cli.mjs transcription-topics "mocking husbands who obey their wives" --depicts "a woman fighting with a man"
 ```
 
 ---

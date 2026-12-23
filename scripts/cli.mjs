@@ -91,6 +91,8 @@ const VERB_HELP = {
                   example: `rijks-mcp inscriptions --transcribedText "Rembrandt" --max 5 --fields objectNumber,title` },
   transcriptions: { summary: "Full-text search in the machine-read text of printed documents; facet by documentType/contains.",
                   example: `rijks-mcp transcriptions "haarlem|haerlem courant*" --max 5 --fields objectNumber,excerpts` },
+  "transcription-topics": { summary: "Find printed documents by what their machine-read text is about; --depicts adds what the picture shows.",
+                  example: `rijks-mcp transcription-topics "failed siege of a town" --max 5 --fields objectNumber,passage` },
   details:      { summary: "Full metadata for ONE artwork by object number — creator, dates, materials, provenance, inscriptions, related objects.",
                   example: `rijks-mcp details SK-C-5 --fields objectNumber,title,creator,date` },
   conservation: { summary: "Conservation/forensics for one artwork by object number — technical examinations, restoration treatments, mark counts.",

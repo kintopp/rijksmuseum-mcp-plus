@@ -95,6 +95,8 @@ const expectedTools = [
   "search_provenance",
   "semantic_search",
   ...(resolveDbPath("TRANSCRIPTIONS_DB_PATH", "transcriptions.db") ? ["search_transcriptions"] : []),
+  // Only where that database carries vectors.
+  ...(toolNames.includes("semantic_search_transcriptions") ? ["semantic_search_transcriptions"] : []),
 ].sort();
 
 assert(toolNames.length === expectedTools.length, `Tool count is ${expectedTools.length} (got ${toolNames.length})`);

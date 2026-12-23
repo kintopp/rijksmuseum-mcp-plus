@@ -8,10 +8,12 @@
  *   - a filter lets other images through, or an image without a transcription into the ranking
  *   - with `depicts`, a work that matches only one side beats one that matches both
  *   - the tool registers on a database without vectors, or search_transcriptions stops working on one with them
+ *   - docs/ out of step with the tool: test-docs-drift.mjs can't see it, as no fixture server registers it
  *
  * Run:  node scripts/tests/test-transcription-vectors.mjs
  */
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import Database from "better-sqlite3";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
 import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
@@ -166,6 +168,16 @@ await test("structured output conforms to the declared schema", async () => {
   const { z } = await import("zod");
   const { TranscriptionTopicSearchOutput } = await import("../../dist/registration/outputSchemas.js");
   z.strictObject(TranscriptionTopicSearchOutput).parse(await call({ query: "king", depicts: "ship" }));
+});
+await test("description fits the catalogue gloss and matches docs/", async () => {
+  const { description } = tool.config;
+  assert.ok([.../^[\s\S]*?\.(?=\s|$)/.exec(description)[0]].length <= 79);
+  const docs = (f) => fs.readFileSync(new URL(`../../docs/${f}`, import.meta.url), "utf8");
+  const section = /\n### \d+\. `semantic_search_transcriptions`\n([\s\S]*?)(?=\n### |$)/.exec(docs("mcp-server+tool-descriptions.md"))?.[1];
+  const squash = (s) => s?.replace(/\s+/g, " ").trim();
+  assert.equal(squash(section), squash(description));
+  const params = docs("mcp-tool-parameters.md").split("\n## semantic_search_transcriptions\n")[1].split("\n## ")[0];
+  assert.deepEqual([...params.matchAll(/^\| `(\w+)`/gm)].map((m) => m[1]).sort(), Object.keys(tool.config.inputSchema.shape).sort());
 });
 await test("the keyword search still opens a database with vectors", () => {
   assert.equal(transcriptions.find({ query: "haarlem" }).images.length, 1);

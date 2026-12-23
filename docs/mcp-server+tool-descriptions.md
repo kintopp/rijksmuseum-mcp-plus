@@ -2,7 +2,7 @@
 
 How the `rijksmuseum-mcp+` server describes itself to MCP clients.
 
-The block below is the production text. Without `gemma.db`, the semantic_search sentence after the free-text corpora is dropped and the search-modes sentence names only search_artwork and find_similar. Without `transcriptions.db`, the search_transcriptions paragraph and the pointer to it in search_inscriptions are dropped.
+The block below is the production text. Without `gemma.db`, the semantic_search sentence after the free-text corpora is dropped and the search-modes sentence names only search_artwork and find_similar. Without `transcriptions.db`, the search_transcriptions paragraph and the pointer to it in search_inscriptions are dropped; without vectors in that file, the mention of semantic_search_transcriptions is.
 
 ## Server Description
 
@@ -20,7 +20,7 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 >
 > Two free-text corpora are searchable through search_artwork: descriptions (Dutch, cataloguer-written, ~61% coverage) and curatorialNarrative (English wall text, ~14K works). When neither corpus carries the relevant language, prefer semantic_search.
 >
-> Machine-read text of printed documents: search_transcriptions (words).
+> Machine-read text of printed documents: search_transcriptions (words), semantic_search_transcriptions (topics).
 >
 > Search modes: search_artwork for structured filters, semantic_search for free-text concepts, multimodal_search for what artworks show (images, text, Iconclass), find_similar for artwork-to-artwork similarity from a known objectNumber. For counts and distributions, use collection_stats instead of looping search_artwork.
 >
@@ -30,7 +30,7 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 
 ## Tool Descriptions
 
-21 tools total: 18 standard tools + 3 app tools (`get_artwork_image` user-facing; `remount_viewer` and `poll_viewer_commands` internal viewer plumbing). Listed in registration order — this is the order the SDK surfaces them in `tools/list`.
+22 tools total: 19 standard tools + 3 app tools (`get_artwork_image` user-facing; `remount_viewer` and `poll_viewer_commands` internal viewer plumbing). Listed in registration order — this is the order the SDK surfaces them in `tools/list`.
 
 ### 1. `search_artwork`
 
@@ -212,3 +212,17 @@ Find artworks by what they show, ranked over metadata, images and Iconclass. One
 Reading the channels: a hit in several channels is the strongest evidence; an image-only hit is often an uncatalogued depiction (verify with inspect_artwork_image); a metadata-only hit is described but may not be visually central. Similarities are comparable only within one channel — image scores run lower than text scores. To see one channel's own ranking (e.g. image-only discoveries pushed below the fused cut), pass channels: ['image']. iconclassNotations lists the notations the Iconclass channel used; pass a fitting one to search_artwork(iconclass) for the complete tagged set.
 
 Best for visual and scene descriptions ('children playing in the street', 'red umbrella', 'horseman in the snow') and abstract concepts. Weak on artist names and named historical periods — use search_artwork filters (creator, creationDate, type) for those, here as pre-filters or there directly. Not for artwork-to-artwork similarity — use find_similar. Not for counts — use collection_stats.
+
+### 22. `semantic_search_transcriptions`
+
+Find printed documents by what their text is about, by embedding similarity. Ranks machine-read (OCR) transcriptions of newspapers, pamphlets, title pages, songs, proclamations, programmes, book pages and similar, and returns the passage closest to the query. Ask in modern English, Dutch or another language: old spelling and other wording in the document are matched by meaning.
+
+Best for topics and events ('failed Spanish siege of a town', 'price list of surveying instruments') and for details deep in a long page. Weak on personal names, places and exact wording — use search_transcriptions for those.
+
+To draw on text and picture together, describe the picture in `depicts` and the text in `query` (query: 'mocking the government', depicts: 'a sinking ship'). Leave `depicts` out when only the text matters: it lowers the ranking of plain text pages.
+
+Always returns the nearest documents, even when none is about the topic, so read the passage before calling a result relevant. Similarities only compare results of one query. Coverage is partial: only part of the collection's printed documents has been transcribed, one image per work.
+
+Nobody has proofread these texts. Blackletter type, small or faint print and tables are often misread. Before quoting a passage or resting a claim on it, check it against the image with inspect_artwork_image, and tell the user that it is a machine reading. For the full transcription, pass the objectNumber to search_transcriptions.
+
+Not for what artworks show or what the catalogue says about them — use multimodal_search or semantic_search.

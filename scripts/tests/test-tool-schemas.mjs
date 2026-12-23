@@ -87,8 +87,8 @@ for (const t of tools) {
     check(t.annotations?.[key] === value, `${t.name}.annotations.${key} is ${t.annotations?.[key]}, expected ${value}`);
   }
 }
-// semantic_search and multimodal_search need their vector DB + model, which CI does not have.
-const OPTIONAL = new Set(["semantic_search", "multimodal_search"]);
+// These need vector DBs + the query model, which CI does not have.
+const OPTIONAL = new Set(["semantic_search", "multimodal_search", "semantic_search_transcriptions"]);
 const missing = Object.keys(EXPECTED).filter((n) => !OPTIONAL.has(n) && !tools.some((t) => t.name === n));
 check(missing.length === 0, `tools not registered: ${missing.join(", ")}`);
 
