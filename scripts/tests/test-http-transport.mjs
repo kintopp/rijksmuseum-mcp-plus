@@ -51,6 +51,7 @@ import { registerSimilarTools } from "../../dist/registration/tools/similar.js";
 import { registerViewerTools } from "../../dist/registration/tools/viewer.js";
 import axios from "axios";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
+import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 import { EXPECTED_TOOL_COUNT as TOOL_COUNT } from "./fixture-client.mjs";
 
 const PORT = process.env.TEST_PORT ?? "31341";
@@ -97,7 +98,7 @@ const paddedJson = (size) => {
 
 function boot(port, nodeArgs = [], env = {}) {
   const child = spawn("node", [...nodeArgs, "dist/index.js"], {
-    env: { ...process.env, PORT: String(port), ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", ...env, VOCAB_DB_PATH: buildFixture(`fixture-http-transport-${port}.db`) },
+    env: { ...process.env, PORT: String(port), ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", ...env, VOCAB_DB_PATH: buildFixture(`fixture-http-transport-${port}.db`), TRANSCRIPTIONS_DB_PATH: buildTranscriptionsFixture(`fixture-http-transport-${port}-transcriptions.db`) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   process.once("exit", () => child.kill("SIGKILL"));

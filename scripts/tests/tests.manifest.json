@@ -108,6 +108,16 @@
     ],
     "purpose": "/mcp Origin allowlist helper unit tests (isAllowedOrigin)"
   },
+  "test-search-transcriptions.mjs": {
+    "category": "ci",
+    "class": "gate",
+    "status": "promoted",
+    "runtime": "node",
+    "requires": [
+      "dist"
+    ],
+    "purpose": "transcript folding, query syntax, build-transcriptions-db.mjs and search_transcriptions on fixture DBs"
+  },
   "test-s3-presign.mjs": {
     "category": "base",
     "class": "gate",

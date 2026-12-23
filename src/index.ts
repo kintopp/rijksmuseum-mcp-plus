@@ -17,6 +17,7 @@ import { OaiPmhClient } from "./api/OaiPmhClient.js";
 import { VocabularyDb } from "./api/VocabularyDb.js";
 import { GemmaDb } from "./api/GemmaDb.js";
 import { GemmaModel } from "./api/GemmaModel.js";
+import { TranscriptionDb } from "./api/TranscriptionDb.js";
 import { ResponseCache } from "./utils/ResponseCache.js";
 import { UsageStats } from "./utils/UsageStats.js";
 import {
@@ -134,6 +135,14 @@ const GEMMA_DB_SPEC: DbSpec = {
   validationQuery: "SELECT 1 FROM vec_gemma_iconclass_rowids LIMIT 1",
 };
 
+const TRANSCRIPTIONS_DB_SPEC: DbSpec = {
+  name: "Transcription",
+  pathEnvVar: "TRANSCRIPTIONS_DB_PATH",
+  urlEnvVar: "TRANSCRIPTIONS_DB_URL",
+  defaultFile: "transcriptions.db",
+  validationQuery: "SELECT 1 FROM image_contains LIMIT 1",
+};
+
 function resolveDbPathForSpec(spec: DbSpec): string {
   return process.env[spec.pathEnvVar] || path.join(__dirname, "..", "data", spec.defaultFile);
 }
@@ -205,6 +214,7 @@ async function ensureDb(spec: DbSpec): Promise<void> {
 let vocabDb: VocabularyDb | null = null;
 let gemmaDb: GemmaDb | null = null;
 let gemmaModel: GemmaModel | null = null;
+let transcriptionDb: TranscriptionDb | null = null;
 
 async function initDatabases(): Promise<void> {
   await ensureDb(VOCAB_DB_SPEC);
@@ -215,12 +225,15 @@ async function initDatabases(): Promise<void> {
     gemmaModel = new GemmaModel();
     await gemmaModel.init();
   }
+  await ensureDb(TRANSCRIPTIONS_DB_SPEC);
+  transcriptionDb = new TranscriptionDb();
 }
 
 function buildMemoryDbHandles(): DbHandle[] {
   return [
     { name: "vocab", filePath: vocabDb?.dbPath ?? null, db: vocabDb?.rawDb ?? null },
     { name: "gemma", filePath: gemmaDb?.dbPath ?? null, db: gemmaDb?.rawDb ?? null },
+    { name: "transcriptions", filePath: transcriptionDb?.dbPath ?? null, db: transcriptionDb?.rawDb ?? null },
   ];
 }
 
@@ -305,6 +318,11 @@ function createServer(httpPort?: number): McpServer {
         "~61% coverage) and curatorialNarrative (English wall text, ~14K works)." +
         (vectorSearch ? " When neither corpus carries the relevant language, prefer semantic_search." : "") + "\n\n" +
 
+        (transcriptionDb?.available && vocabDb?.available
+          ? "The text of printed documents (newspapers, pamphlets, title pages), read by machine, is searchable " +
+            "through search_transcriptions.\n\n"
+          : "") +
+
         (vectorSearch
           ? "Search modes: search_artwork for structured filters, semantic_search for free-text concepts, " +
             "multimodal_search for what artworks show (images, text, Iconclass), "
@@ -318,7 +336,7 @@ function createServer(httpPort?: number): McpServer {
   );
 
   registerAll(server, sharedApiClient, sharedOaiClient, vocabDb, httpPort, usageStats,
-    { db: gemmaDb, model: gemmaModel });
+    { db: gemmaDb, model: gemmaModel }, transcriptionDb);
   return server;
 }
 

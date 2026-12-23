@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
+import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CLI = path.join(PROJECT_ROOT, "scripts", "cli.mjs");
@@ -30,7 +31,7 @@ export function runCli(args, { env = {}, input, timeout = 90000 } = {}) {
  * test file, since the runner runs tests in parallel and the builder deletes the file first.
  */
 export function fixtureCli(name) {
-  const env = { VOCAB_DB_PATH: buildFixture(`fixture-${name}.db`), ENABLE_FIND_SIMILAR: "true" };
+  const env = { VOCAB_DB_PATH: buildFixture(`fixture-${name}.db`), TRANSCRIPTIONS_DB_PATH: buildTranscriptionsFixture(`fixture-${name}-transcriptions.db`), ENABLE_FIND_SIMILAR: "true" };
   return (args, opts = {}) => runCli(args, { env, timeout: 60000, ...opts });
 }
 

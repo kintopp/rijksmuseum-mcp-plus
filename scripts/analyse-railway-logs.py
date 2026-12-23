@@ -65,6 +65,7 @@ STARTUP_PATTERNS = [
     "Vocabulary DB loaded",
     "Iconclass DB loaded",
     "Gemma DB:",
+    "Transcription DB",
     "Gemma model loaded",
     "Gemma coarse index loaded",
     "listening on",

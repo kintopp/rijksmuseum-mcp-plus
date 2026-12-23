@@ -35,6 +35,7 @@ Results are ranked differently depending on which filters are active:
 | `search_provenance` | 1 | 50 | `offset` | Each full-mode result includes the whole provenance chain, hence the default of 1; `compact: true` raises the default to 12. Response includes `totalArtworks`. |
 | `search_persons` | 25 | 100 | `offset` | Authority-record search; feed `vocabId` into `search_artwork({creator})` |
 | `search_inscriptions` | 20 | 100 | `offset` | Runtime parse; a broad single facet can trip the candidate cap (`candidatesCapped`) |
+| `search_transcriptions` | 15 | 50 | `offset` | One result per image. Falls back from all words to any word when `match` is omitted (`matchMode`) |
 | `collection_stats` | 25 | 500 | `offset` | Returns compact text tables; high max for comprehensive distributions |
 | `browse_set` | 10 | 50 | `resumptionToken` | Token is a stateless base64 offset over the local DB — **not** OAI-PMH, and not portable across DB upgrades |
 | `get_recent_changes` | 10 | 50 | `resumptionToken` | Genuine OAI-PMH token-based pagination |

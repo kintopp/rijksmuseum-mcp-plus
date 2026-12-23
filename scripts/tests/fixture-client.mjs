@@ -11,13 +11,14 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
+import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 import { resolveDbPath } from "../../dist/utils/db.js";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 // Full roster with ENABLE_FIND_SIMILAR=true. Bump when a tool is added; it is
 // pinned so a SHRINKING roster can't quietly shrink the gates that count it.
-export const TOOL_COUNT = 20;
+export const TOOL_COUNT = 21;
 
 // No fixture stands in for the Gemma DB, so semantic_search and multimodal_search
 // register only where a real one exists (not in CI).
@@ -35,6 +36,7 @@ export async function connectFixtureClient(name, env = {}) {
       STRUCTURED_CONTENT: "true",
       ...env,
       VOCAB_DB_PATH: env.VOCAB_DB_PATH ?? buildFixture(`fixture-${name}.db`),
+      TRANSCRIPTIONS_DB_PATH: env.TRANSCRIPTIONS_DB_PATH ?? buildTranscriptionsFixture(`fixture-${name}-transcriptions.db`),
     },
     stderr: "ignore",
   });

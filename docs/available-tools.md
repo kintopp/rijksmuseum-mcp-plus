@@ -9,6 +9,7 @@
 - **`collection_stats`** — Aggregate statistics, counts, and distributions across the collection.
 - **`browse_set`** — DB-backed enumeration of artworks within a curated collection set.
 - **`search_inscriptions`** — Structured search over artwork inscriptions: collector's marks (Lugt numbers), signatures, and transcribed text, with facets for type/placement/technique. Catalogue-entered data, not OCR.
+- **`search_transcriptions`** — Full-text search in the text printed on documents (newspapers, pamphlets, title pages, songs, proclamations), read by machine and not proofread. Facets for document type and for what the image contains. Covers the images transcribed so far.
 
 ## Artwork Details
 
@@ -43,6 +44,6 @@
 
 ## Availability
 
-Most tools are registered conditionally and simply will not appear in `tools/list` when their backing store is missing — `collection_stats`, `search_persons`, `search_provenance`, `search_inscriptions` and `semantic_search` all need the vocabulary or embeddings database (and `semantic_search` additionally needs the embedding model to have loaded). A tool that is absent rather than erroring usually means a missing database or an unset `HF_HOME`, not a bad request. `find_similar` is separately feature-gated via `ENABLE_FIND_SIMILAR`, and its Theme channel via `ENABLE_THEME_SIMILAR`.
+Most tools are registered conditionally and simply will not appear in `tools/list` when their backing store is missing — `collection_stats`, `search_persons`, `search_provenance`, `search_inscriptions` and `semantic_search` all need the vocabulary or embeddings database (and `semantic_search` additionally needs the embedding model to have loaded). `search_transcriptions` needs the vocabulary and transcription databases. A tool that is absent rather than erroring usually means a missing database or an unset `HF_HOME`, not a bad request. `find_similar` is separately feature-gated via `ENABLE_FIND_SIMILAR`, and its Theme channel via `ENABLE_THEME_SIMILAR`.
 
 Two further tools — `remount_viewer` and `poll_viewer_commands` — are registered but hidden (`_meta.ui.visibility: ["app"]`). They are called by the viewer iframe itself and are deliberately omitted above.

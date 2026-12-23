@@ -2793,6 +2793,15 @@ export class VocabularyDb {
     return map;
   }
 
+  /** Map object numbers to art_ids; unknown ones are absent from the result. */
+  batchLookupArtIds(objectNumbers: string[]): Map<string, number> {
+    if (!this.db || objectNumbers.length === 0) return new Map();
+    const rows = this.db.prepare(
+      "SELECT object_number, art_id FROM artworks WHERE object_number IN (SELECT value FROM json_each(?))",
+    ).all(JSON.stringify(objectNumbers)) as { object_number: string; art_id: number }[];
+    return new Map(rows.map((r) => [r.object_number, r.art_id]));
+  }
+
   /** Batch-lookup artwork types by art_id. Chunks at 500. */
   batchLookupTypesByArtId(artIds: number[]): Map<number, string> {
     const map = new Map<number, string>();

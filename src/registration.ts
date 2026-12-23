@@ -12,6 +12,7 @@ import { OaiPmhClient } from "./api/OaiPmhClient.js";
 import { VocabularyDb } from "./api/VocabularyDb.js";
 import { GemmaDb } from "./api/GemmaDb.js";
 import { GemmaModel } from "./api/GemmaModel.js";
+import { TranscriptionDb } from "./api/TranscriptionDb.js";
 import { UsageStats } from "./utils/UsageStats.js";
 import {
   similarPages,
@@ -96,6 +97,7 @@ import { registerViewerTools } from "./registration/tools/viewer.js";
 import { registerSetsTools } from "./registration/tools/sets.js";
 import { registerProvenanceTools } from "./registration/tools/provenance.js";
 import { registerInscriptionsTools } from "./registration/tools/inscriptions.js";
+import { registerTranscriptionsTools } from "./registration/tools/transcriptions.js";
 import { registerStatsTools } from "./registration/tools/stats.js";
 import { registerSimilarTools } from "./registration/tools/similar.js";
 import { registerSemanticTools } from "./registration/tools/semantic.js";
@@ -116,7 +118,8 @@ function registerTools(
   httpPort: number | undefined,
   withLogging: ReturnType<typeof createLogger>,
   stats?: UsageStats,
-  gemma?: GemmaHandles
+  gemma?: GemmaHandles,
+  transcriptionDb: TranscriptionDb | null = null
 ): void {
   const publicBaseUrl = resolvePublicUrl(httpPort);
   const gemmaDb = gemma?.db ?? null;
@@ -129,7 +132,8 @@ function registerTools(
   registerViewerTools(server, api, vocabDb, publicBaseUrl, withLogging, stats);
   registerSetsTools(server, oai, vocabDb, withLogging, stats);
   registerProvenanceTools(server, oai, vocabDb, publicBaseUrl, withLogging, stats);
-  registerInscriptionsTools(server, vocabDb, withLogging, stats);
+  registerInscriptionsTools(server, vocabDb, withLogging, stats, transcriptionDb?.available);
+  registerTranscriptionsTools(server, transcriptionDb, vocabDb, withLogging);
   registerStatsTools(server, vocabDb, withLogging, stats);
   registerSimilarTools(server, vocabDb, gemmaDb, publicBaseUrl, withLogging, stats);
   registerSemanticTools(server, gemmaDb, gemmaModel, vocabDb, withLogging, stats);
@@ -228,9 +232,10 @@ export function registerAll(
   vocabDb: VocabularyDb | null,
   httpPort?: number,
   stats?: UsageStats,
-  gemma?: GemmaHandles
+  gemma?: GemmaHandles,
+  transcriptionDb: TranscriptionDb | null = null
 ): void {
-  registerTools(server, apiClient, oaiClient, vocabDb, httpPort, createLogger(stats), stats, gemma);
+  registerTools(server, apiClient, oaiClient, vocabDb, httpPort, createLogger(stats), stats, gemma, transcriptionDb);
   // The only MCP resource is the artwork viewer UI, registered next.
   registerAppViewerResource(server);
 

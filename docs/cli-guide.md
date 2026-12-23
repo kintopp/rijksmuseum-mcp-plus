@@ -257,6 +257,7 @@ $ node scripts/cli.mjs --show-call search --query "tulip" --type print --max 10
 | `persons` | `search_persons` | `name` | `--max` | `persons` | offset |
 | `provenance` | `search_provenance` | `party` | `--max` | `results` | offset |
 | `inscriptions` | `search_inscriptions` | `text` | `--max` | `results` | offset |
+| `transcriptions` | `search_transcriptions` | `query` | `--max` | `results` | offset |
 | `details` | `get_artwork_details` | `objectNumber` | — (single) | — | — |
 | `bibliography` | `get_artwork_bibliography` | `objectNumber` | `--full` | `entries` | — |
 | `citing` | `find_artworks_citing_publication` | `publication` | `--full` | `artworks` | — |
@@ -397,6 +398,23 @@ node scripts/cli.mjs inscriptions --hasTranscribedText --excludeCollectorMarkOnl
 Output keys: `totalConfirmed`, `totalCandidates`, `candidatesCapped`, `results`. Each result:
 `objectNumber`, `title`, `creator`, `date`, `url`, `matchedInscriptions`. Cap with `--max` (1–100,
 default 20); page with `--offset`.
+
+---
+
+### `transcriptions` → `search_transcriptions`
+
+Full-text search in the machine-read text of printed documents. The positional maps to `--query`, which takes
+phrases, word beginnings (`courant*`) and alternatives (`haarlem|haerlem`): quote it, because the shell reads `|` and `*`.
+`--documentType` and `--contains` (both repeatable) work with or without a query. The texts are not proofread.
+Needs the transcription database on the server. Offset paging.
+
+```bash
+# Old and new spelling, newspapers only
+node scripts/cli.mjs transcriptions "haarlem|haerlem* courant*" --documentType newspaper --fields objectNumber,excerpts
+
+# The full transcription of one work
+node scripts/cli.mjs transcriptions --objectNumber RP-P-OB-89.028 --fields text
+```
 
 ---
 

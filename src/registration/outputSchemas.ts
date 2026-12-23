@@ -417,6 +417,33 @@ export const PublicationArtworksOutput = {
   error: z.string().optional(),
 };
 
+export const TranscriptionSearchOutput = {
+  totalResults: z.number().int().nonnegative()
+    .describe("Images that match. Page through with offset/maxResults."),
+  matchMode: z.enum(["all", "any"]).optional()
+    .describe("all: every query word occurs in each result. any: at least one does. Absent without a query."),
+  transcribedImages: z.number().int().nonnegative()
+    .describe("Images transcribed so far: the denominator for any count from this tool."),
+  results: z.array(z.object({
+    objectNumber: z.string(),
+    title: z.string(),
+    creator: z.string(),
+    date: z.string().optional(),
+    url: z.string(),
+    documentTypes: z.array(z.string())
+      .describe("Kind of document, assigned by a classifier: most likely first, then the second most likely where recorded."),
+    contains: z.array(z.string()).describe("What the image shows, assigned by a classifier."),
+    excerpts: z.array(z.string()).optional()
+      .describe("Passages with the matches between ** **, in the transcription's own spelling. Unproofread machine reading."),
+    transcribed: z.boolean().describe("False: the image was classified but its text was not read."),
+    textLength: z.number().int().nonnegative().describe("Characters in the full transcription."),
+    hasGaps: z.boolean().describe("True: a passage could not be read and is missing from the transcription."),
+    text: z.string().optional().describe("Full transcription; only for an objectNumber without a query."),
+    textTruncated: z.boolean().optional().describe("True: `text` was cut off. Find later passages with objectNumber plus a query."),
+  })),
+  warnings: z.array(z.string()).optional(),
+};
+
 export const ImageInfoOutput = {
   objectNumber: z.string(),
   title: z.string().optional(),

@@ -332,6 +332,26 @@ Structured search over artwork inscriptions — collector's marks, signatures, d
 
 ---
 
+## search_transcriptions
+
+Full-text search in machine-read (OCR) text of printed documents: newspapers, pamphlets, title pages, songs, proclamations and similar. The texts are not proofread, and only part of the collection has been transcribed, one image per work. At least a `query` or one filter is required. Registered only when the transcription database is present.
+
+| Parameter | Description |
+|---|---|
+| `query` | Words to find. `"two words"` is a phrase, `stem*` matches word beginnings, `a\|b` (or `a OR b`) matches either spelling. Case, diacritics and the long s are ignored; words broken over two lines are joined. At most 32 alternatives. |
+| `match` | `all` = every word must occur; `any` = at least one. Omitted: tries all, then any, and reports which in `matchMode`. |
+| `documentType` | Kind of document (string or array, OR-combined). Matches the most likely or second most likely type. Values include `title page`, `book page`, `cover`, `newspaper`, `official notice`, `song or poem`, `advertisement`, `event programme`, `invitation or card`, `form or certificate`, `calendar or timetable`, `list or index`, `sheet music`, `letter or envelope`, `menu`, `map or plan`, `report or pamphlet`, `picture page`, `manuscript`. An unknown value returns a warning listing those in use. |
+| `contains` | What the image shows (string or array, AND-combined): `printed text`, `caption or lettering`, `handwriting`, `photograph`, `illustration`, `map`, `diagram`, `music`, `table`, `ornament`. |
+| `objectNumber` | Only this work. Without a `query`, returns its full transcription in `text` (up to 40,000 characters); with one, up to 10 excerpts. |
+| `creationDate` | Date of the work: exact year (`1672`) or wildcard (`16*`, `167*`) |
+| `creator` | Maker of the work (string or array) |
+| `type` | Catalogue object type (string or array) |
+| `subject` | Catalogued subject (string or array) |
+| `offset` | Skip this many images (pagination) |
+| `maxResults` | 1–50 (default 15) |
+
+---
+
 ## get_artwork_details
 
 | Parameter | Description |

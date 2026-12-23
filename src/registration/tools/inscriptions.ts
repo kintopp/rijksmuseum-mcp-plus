@@ -49,7 +49,8 @@ export function registerInscriptionsTools(
   server: McpServer,
   vocabDb: VocabularyDb | null,
   withLogging: ReturnType<typeof createLogger>,
-  _stats?: UsageStats
+  _stats?: UsageStats,
+  hasTranscriptions = false
 ): void {
   const vocabAvailable = vocabDb?.available ?? false;
 
@@ -77,7 +78,10 @@ export function registerInscriptionsTools(
           "Runtime parse with no derived index: a query must include at least one narrowing filter, and a broad single facet " +
           "(e.g. inscriptionType:\"collector's mark\", roughly half the corpus) will trip the candidate cap and return PARTIAL results " +
           "(candidatesCapped:true) — add a narrowing term. For free-text keyword search across the whole catalogue use search_artwork; " +
-          "search_artwork({inscription}) is a raw FTS over the same field, whereas this tool adds the structured facets and gloss-deduped matches.",
+          "search_artwork({inscription}) is a raw FTS over the same field, whereas this tool adds the structured facets and gloss-deduped matches." +
+          (hasTranscriptions
+            ? " For the full text of printed documents (newspapers, pamphlets, title pages), read by machine, use search_transcriptions."
+            : ""),
         inputSchema: z.object({
           text: optMinStr().describe("Blunt full-text match over the entire inscription_text blob (all segments, marks included). Use transcribedText for on-object text only."),
           transcribedText: optMinStr().describe("Find works whose transcribed (quoted) text contains this string — signatures, captions, dates actually written on the work. Substring match, case-insensitive."),

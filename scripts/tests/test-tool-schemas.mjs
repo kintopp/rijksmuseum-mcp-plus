@@ -66,6 +66,7 @@ const EXPECTED = {
   find_similar: READ_OPEN,            // rijksmuseum.nl visual-similarity channel
   search_provenance: READ_CLOSED,
   search_inscriptions: READ_CLOSED,
+  search_transcriptions: READ_CLOSED,
   get_recent_changes: READ_OPEN,      // live OAI-PMH
   list_curated_sets: READ_CLOSED,
   browse_set: READ_CLOSED,

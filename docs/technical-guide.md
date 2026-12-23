@@ -55,7 +55,7 @@ HTTP mode activates automatically when `PORT` is set or `--http` is passed.
 
 The production deployment on [Railway](https://railway.app/) is configured in `.railway/railway.ts`. Railway does not read that file during a deploy, so changes to it take effect only after `railway config apply`. Railway sets `PORT` automatically.
 
-On Railway, point `VOCAB_DB_PATH`, `GEMMA_DB_PATH` and `HF_HOME` at the persistent volume (e.g. `/data/vocabulary.db`, `/data/gemma.db`, `/data/hf-cache`); otherwise the databases and the query model land on the container filesystem and download again on every redeploy. A database kept in a private S3-compatible bucket (such as a Railway bucket) can be given as `GEMMA_DB_URL=s3://<bucket>/<key>` together with the `S3_*` credentials below: the server presigns a short-lived link at boot, so no expiring URL is stored in the environment. Set the glibc variable `MALLOC_MMAP_THRESHOLD_=131072` as well. Loading the Gemma coarse index allocates large temporary buffers, and without the setting glibc keeps several hundred megabytes of them in its arena after they are freed.
+On Railway, point `VOCAB_DB_PATH`, `GEMMA_DB_PATH`, `TRANSCRIPTIONS_DB_PATH` and `HF_HOME` at the persistent volume (e.g. `/data/vocabulary.db`, `/data/gemma.db`, `/data/transcriptions.db`, `/data/hf-cache`); otherwise the databases and the query model land on the container filesystem and download again on every redeploy. A database kept in a private S3-compatible bucket (such as a Railway bucket) can be given as `GEMMA_DB_URL=s3://<bucket>/<key>` together with the `S3_*` credentials below: the server presigns a short-lived link at boot, so no expiring URL is stored in the environment. Set the glibc variable `MALLOC_MMAP_THRESHOLD_=131072` as well. Loading the Gemma coarse index allocates large temporary buffers, and without the setting glibc keeps several hundred megabytes of them in its arena after they are freed.
 
 #### CLI
 
@@ -128,6 +128,7 @@ See [mcp-tool-parameters.md](mcp-tool-parameters.md) for the full parameter refe
 | `navigate_viewer` | Zoom/pan the artwork viewer to a specific region. Requires a `viewUUID` from a prior `get_artwork_image` call. Single command type: `navigate` (with `relativeTo`/`relativeToSize` for crop-local coordinates from a prior `inspect_artwork_image` call). |
 | `search_provenance` | Search ownership and provenance history across the roughly 48K artworks with parsed provenance records. Filter by party, transfer type, date range, location, price/currency, provenance gaps, and cross-references. Two layers: raw events and interpreted ownership periods. Sorting by price, date, event count, or duration. Includes provenance-of-provenance metadata (parse method, LLM enrichment reasoning). |
 | `search_inscriptions` | Structured search over inscriptions — collector's marks, signatures, dates, numbers, and transcribed text — parsed at query time from the catalogue's inscription field (no derived index). Filter by `collectorMark` (Lugt number), `transcribedText` (text written *on* the work), `inscriptionType`/`placement`/`technique` facets, or a blunt `text` match; `hasTranscribedText`/`excludeCollectorMarkOnly` strip ownership-stamp boilerplate. Facets combine within a single mark; each result carries `matchedInscriptions` (the gloss-deduped segments that matched). A query needs at least one narrowing filter, and a broad single facet trips a candidate cap (`candidatesCapped`, partial results). |
+| `search_transcriptions` | Full-text search in the machine-read text of printed documents (OCR, not proofread). Phrases, word beginnings and spelling alternatives; facets for `documentType` and `contains`, which also work without a query; catalogue filters `creationDate`, `creator`, `type`, `subject`. Returns excerpts in the original spelling, or the full transcription for one `objectNumber`. Requires the transcription database. |
 | `find_similar` | Find artworks similar to a given artwork across nine independent signals (Visual, Description, Iconclass, Lineage, Theme, Related Variant, Related Object, Depicted Person, Depicted Place) plus a Pooled column blending all nine. Returns structured per-signal rankings and a Pooled consensus, plus a `pageUrl` to a rendered HTML comparison page. Feature-gated via `ENABLE_FIND_SIMILAR`; the Theme channel is separately gated via `ENABLE_THEME_SIMILAR`. |
 | `list_curated_sets` | List the curated collection sets (exhibitions, scholarly groupings, thematic collections) — a couple of hundred in the current harvest. Optional name filter. DB-backed. |
 | `browse_set` | Browse artworks in a curated set. DB-backed: returns DB-direct records with object numbers, titles, creators, dates, descriptions, extent text, image/IIIF URLs, and a stable lodUri. Pagination via resumption token. |
@@ -135,7 +136,7 @@ See [mcp-tool-parameters.md](mcp-tool-parameters.md) for the full parameter refe
 | `remount_viewer` | App-only: switch the open viewer to a different artwork while preserving the `viewUUID`. Called by the viewer iframe during in-viewer related-artwork navigation; not invoked directly by agents. |
 | `poll_viewer_commands` | App-only: poll for pending viewer navigation commands. Used by the artwork viewer; not called directly by agents. |
 
-**Structured output:** all 19 tools return typed structured data (`structuredContent`) alongside the text summary. MCP clients that support `outputSchema` ([spec](https://modelcontextprotocol.io/specification/2025-11-25)) receive machine-readable results for richer UI rendering. Set `STRUCTURED_CONTENT=false` to disable if your client has compatibility issues.
+**Structured output:** all 21 tools return typed structured data (`structuredContent`) alongside the text summary. MCP clients that support `outputSchema` ([spec](https://modelcontextprotocol.io/specification/2025-11-25)) receive machine-readable results for richer UI rendering. Set `STRUCTURED_CONTENT=false` to disable if your client has compatibility issues.
 
 #### Resources
 
@@ -147,7 +148,7 @@ The server declares `tools` and `resources` capabilities only — it registers n
 
 #### Architecture
 
-A request flows: MCP SDK → `registration.ts` dispatcher → a tool callback in `registration/tools/` → the data layer (`VocabularyDb` / `GemmaDb` + `GemmaModel` / `RijksmuseumApiClient` / `OaiPmhClient`) → JSON.
+A request flows: MCP SDK → `registration.ts` dispatcher → a tool callback in `registration/tools/` → the data layer (`VocabularyDb` / `GemmaDb` + `GemmaModel` / `TranscriptionDb` / `RijksmuseumApiClient` / `OaiPmhClient`) → JSON.
 
 
 ```mermaid
@@ -156,7 +157,7 @@ flowchart LR
 
     AI <-->|"MCP tool calls
     (agentic loop)"| Server["rijksmuseum-mcp+
-    20 tools"]
+    21 tools"]
 
     Server --> Search["Search & Discovery
     structured filters,
@@ -205,9 +206,9 @@ flowchart LR
 | Path | Role |
 |---|---|
 | `src/index.ts` | Dual-transport entry (stdio + HTTP). Express routes, `ensureDb` (URL-gated DB download), Origin + IP middleware, background warm-up, graceful shutdown |
-| `src/registration.ts` | Thin dispatcher: calls the eleven `register*Tools()` functions and registers the viewer app resource. Re-exports helper/state symbols used by tests |
+| `src/registration.ts` | Thin dispatcher: calls the thirteen `register*Tools()` functions and registers the viewer app resource. Re-exports helper/state symbols used by tests |
 
-**Tool families** — `src/registration/tools/`, 19 tools total
+**Tool families** — `src/registration/tools/`, 21 tools total
 
 | Path | Tools |
 |---|---|
@@ -216,7 +217,7 @@ flowchart LR
 | `provenance.ts` | `search_provenance`, `get_recent_changes` — the only OAI-PMH consumer |
 | `bibliography.ts` | `get_artwork_bibliography`, `find_artworks_citing_publication` |
 | `sets.ts` | `list_curated_sets`, `browse_set` (DB-backed) |
-| `stats.ts` / `details.ts` / `similar.ts` / `semantic.ts` / `inscriptions.ts` / `conservation.ts` | one tool each |
+| `stats.ts` / `details.ts` / `similar.ts` / `semantic.ts` / `multimodal.ts` / `inscriptions.ts` / `transcriptions.ts` / `conservation.ts` | one tool each |
 
 **Registration support** — `src/registration/`
 
@@ -238,15 +239,16 @@ flowchart LR
 | `GemmaDb.ts` | EmbeddingGemma 2 vector search (metadata, image, description, Iconclass): in-memory coarse scan plus exact rescore, optionally restricted to a candidate ID list |
 | `RijksmuseumApiClient.ts` | IIIF image info + region fetch, response cache |
 | `GemmaModel.ts` | EmbeddingGemma 2 text-tower query encoding (transformers.js, ONNX on CPU) |
+| `TranscriptionDb.ts` | Full-text and label search over machine transcriptions (`transcriptions.db`) |
 | `vocab-format.ts` | Label and date-range formatting helpers |
 
 **Domain modules** — `src/`: `provenance.ts` + `provenance-grammar.peggy` / `provenance-peg.ts` / `provenance-interpret.ts` (three-layer provenance parser), `inscriptions.ts` (query-time inscription parser), `similarHtml.ts` and `enrichmentReviewHtml.ts` (HTML page templates), `types.ts` (IIIF + OAI-PMH interfaces), `places.json` / `placetype-labels.json` / `placetypeLabels.ts` (place gazetteer).
 
-**Utilities** — `src/utils/`: `db.ts` (path resolution, FTS5 escaping, the `textQuery` compiler), `responseShape.ts` (`mirrorWarningsToText` — sole owner of warnings→text rendering), `origin.ts` (Origin allowlist), `ResponseCache.ts` (LRU+TTL), `inflightCache.ts`, `lru.ts`, `UsageStats.ts`, `MemoryStats.ts`, `userAgent.ts`.
+**Utilities** — `src/utils/`: `db.ts` (path resolution, FTS5 escaping, the `textQuery` compiler), `transcriptText.ts` (word folding, query syntax and excerpts for transcriptions; shared with the database builder), `responseShape.ts` (`mirrorWarningsToText` — sole owner of warnings→text rendering), `origin.ts` (Origin allowlist), `ResponseCache.ts` (LRU+TTL), `inflightCache.ts`, `lru.ts`, `UsageStats.ts`, `MemoryStats.ts`, `userAgent.ts`.
 
 **Viewer** — `apps/artwork-viewer/` is the Vite source root for the inline MCP Apps IIIF viewer (OpenSeadragon), built to `dist/apps/`.
 
-**Databases** — `data/vocabulary.db` (built from OAI-PMH + Linked Art + Schema.org dumps), and `data/gemma.db` (int8[768] EmbeddingGemma 2 vectors). Neither is in git.
+**Databases** — `data/vocabulary.db` (built from OAI-PMH + Linked Art + Schema.org dumps), `data/gemma.db` (int8[768] EmbeddingGemma 2 vectors), and the optional `data/transcriptions.db` (machine transcriptions with a full-text index). None is in git.
 
 #### Data Sources
 
@@ -272,6 +274,8 @@ The following APIs are used only during the **offline harvest** (not at runtime)
 
 **Gemma database:** A pre-built SQLite database of [EmbeddingGemma 2](https://huggingface.co/onnx-community/embeddinggemma-2-ONNX) vectors (int8, 768d) in one shared text–image space: composite artwork text (title, inscriptions, description, curatorial narrative; about 830K vectors), artwork images, and Iconclass notations. The metadata vectors power `semantic_search` and, with the image and Iconclass vectors, `multimodal_search`. The Description channel of `find_similar` compares Dutch descriptions alone (about 510K) item to item, so its 50 nearest neighbours per artwork are computed when the database is built and looked up at query time, with no query model. Search first scans an in-memory 384d prefix of every vector, stored at 4 bits per dimension, then rescores the best candidates exactly against the full vectors; a candidate set pre-filtered through the vocabulary database is rescored exactly when small. Queries are encoded at runtime by the model's text tower only. Source text is reconstructed from the vocabulary DB at query time rather than stored alongside the vectors. The Visual channel of `find_similar` is sourced separately from the Rijksmuseum's own image-embedding service.
 
+**Transcription database:** An optional SQLite database of machine transcriptions, built by `scripts/build-transcriptions-db.mjs`. `images` holds one row per image with its text, the model that read it and a flag for missing passages; `image_document_types` (up to two per image, by likelihood) and `image_contains` hold the classifier's labels. The full-text index is contentless: it stores words folded by `src/utils/transcriptText.ts` (long s, diacritics, ligatures, line-end hyphens), while excerpts are cut from the original text at query time. Builder and server share that module, and the server refuses a database built with other folding rules (`version_info.index_version`). Rows are linked to the catalogue by object number, so a new harvest of the vocabulary database does not require a rebuild.
+
 #### Configuration
 
 | Variable | Description | Default |
@@ -288,6 +292,8 @@ The following APIs are used only during the **offline harvest** (not at runtime)
 | `VOCAB_DB_URL` | URL to download vocabulary DB on first start; gzip supported | *(none)* |
 | `GEMMA_DB_PATH` | Path to the Gemma SQLite database (`semantic_search` and `multimodal_search` register only when present; `find_similar`'s Description channel is empty without it) | `data/gemma.db` |
 | `GEMMA_DB_URL` | URL to download the Gemma DB on first start; gzip supported. An `s3://<bucket>/<key>` URL is presigned at boot with the `S3_*` credentials (as is `VOCAB_DB_URL`) | *(none)* |
+| `TRANSCRIPTIONS_DB_PATH` | Path to the transcription SQLite database (`search_transcriptions` registers only when present) | `data/transcriptions.db` |
+| `TRANSCRIPTIONS_DB_URL` | URL to download the transcription DB on first start; gzip and `s3://` supported, as for `GEMMA_DB_URL` | *(none)* |
 | `S3_ENDPOINT` | S3-compatible endpoint for `s3://` download URLs (virtual-hosted addressing, e.g. `https://t3.storageapi.dev`) | *(none)* |
 | `S3_REGION` | SigV4 signing region for `s3://` download URLs | `auto` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Credentials for `s3://` download URLs; read-only access to the bucket is enough | *(none)* |

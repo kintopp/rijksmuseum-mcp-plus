@@ -2,7 +2,7 @@
 
 How the `rijksmuseum-mcp+` server describes itself to MCP clients.
 
-The block below is the production text. Without `gemma.db`, the semantic_search sentence after the free-text corpora is dropped and the search-modes sentence names only search_artwork and find_similar.
+The block below is the production text. Without `gemma.db`, the semantic_search sentence after the free-text corpora is dropped and the search-modes sentence names only search_artwork and find_similar. Without `transcriptions.db`, the search_transcriptions paragraph and the pointer to it in search_inscriptions are dropped.
 
 ## Server Description
 
@@ -20,6 +20,8 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 >
 > Two free-text corpora are searchable through search_artwork: descriptions (Dutch, cataloguer-written, ~61% coverage) and curatorialNarrative (English wall text, ~14K works). When neither corpus carries the relevant language, prefer semantic_search.
 >
+> The text of printed documents (newspapers, pamphlets, title pages), read by machine, is searchable through search_transcriptions.
+>
 > Search modes: search_artwork for structured filters, semantic_search for free-text concepts, multimodal_search for what artworks show (images, text, Iconclass), find_similar for artwork-to-artwork similarity from a known objectNumber. For aggregate counts and distributions, use collection_stats instead of looping search_artwork calls.
 >
 > Specialised tools cover provenance, bibliography, conservation, curated sets, and OAI-PMH deltas — see their descriptions for routing.
@@ -28,7 +30,7 @@ The block below is the production text. Without `gemma.db`, the semantic_search 
 
 ## Tool Descriptions
 
-20 tools total: 17 standard tools + 3 app tools (`get_artwork_image` user-facing; `remount_viewer` and `poll_viewer_commands` internal viewer plumbing). Listed in registration order — this is the order the SDK surfaces them in `tools/list`.
+21 tools total: 18 standard tools + 3 app tools (`get_artwork_image` user-facing; `remount_viewer` and `poll_viewer_commands` internal viewer plumbing). Listed in registration order — this is the order the SDK surfaces them in `tools/list`.
 
 ### 1. `search_artwork`
 
@@ -156,9 +158,23 @@ Use transcribedText to find what is actually written ON the work (matched agains
 
 Each result carries matchedInscriptions — the segments that matched, with the NL/EN gloss merged — so you can see exactly why it matched. Facets combine within a single segment (a signature AND recto AND handwritten must be the same mark).
 
-Runtime parse with no derived index: a query must include at least one narrowing filter, and a broad single facet (e.g. inscriptionType:"collector's mark", roughly half the corpus) will trip the candidate cap and return PARTIAL results (candidatesCapped:true) — add a narrowing term. For free-text keyword search across the whole catalogue use search_artwork; search_artwork({inscription}) is a raw FTS over the same field, whereas this tool adds the structured facets and gloss-deduped matches.
+Runtime parse with no derived index: a query must include at least one narrowing filter, and a broad single facet (e.g. inscriptionType:"collector's mark", roughly half the corpus) will trip the candidate cap and return PARTIAL results (candidatesCapped:true) — add a narrowing term. For free-text keyword search across the whole catalogue use search_artwork; search_artwork({inscription}) is a raw FTS over the same field, whereas this tool adds the structured facets and gloss-deduped matches. For the full text of printed documents (newspapers, pamphlets, title pages), read by machine, use search_transcriptions.
 
-### 17. `collection_stats`
+### 17. `search_transcriptions`
+
+Full-text search in the text printed on documents, read by machine (OCR). Covers what newspapers, pamphlets, title pages, songs, proclamations, programmes, book pages and similar say, in the original language (mostly Dutch) and spelling.
+
+Coverage is partial: only part of the collection's printed documents has been transcribed, one image per work, so a book is represented by the page or cover in its photograph. No match does not mean that no document mentions the subject.
+
+Nobody has proofread these texts. Blackletter type, small or faint print and tables are often misread, and hasGaps marks a transcription with a missing passage. Before quoting a passage or resting a claim on it, check it against the image with inspect_artwork_image, and tell the user that it is a machine reading.
+
+Best for names, places and distinctive words. Matching is by word, not meaning: search in the language of the document, and give historical spellings as alternatives ('haarlem|haerlem', 'oorlog|oorlogh', 'courant*'). Case, diacritics and the long s (ſ) are ignored, and words broken over two lines are joined. Without `match`, pages with every word are returned; if there are none, pages with any of them, and matchMode says which.
+
+Also finds images by documentType or by what they contain (a map, a photograph, handwriting), with or without a query. Pass objectNumber alone to read the full transcription of one work, or with a query to find passages in it.
+
+Not for signatures, collector's marks or text that cataloguers entered — use search_inscriptions. Not for titles, descriptions or subjects — use search_artwork.
+
+### 18. `collection_stats`
 
 Group-by breakdown over one structured dimension — counts and histograms. Dimensions: type, decade, place, creator; includes percentages. Covers totals, summaries, and group-by / count-by / distribution-of / statistics-over queries across the Rijksmuseum collection. Returns formatted text tables + structured output mirroring the same data (denominator/grouping/coverage semantics disclosed in the schema). Not for individual artwork lookup — use get_artwork_details. Not for similarity — use find_similar.
 
@@ -167,7 +183,7 @@ Provenance dimensions: transferType, transferCategory, provenanceDecade, provena
 
 Filters from both domains combine freely. Artwork filters narrow the artwork set; provenance filters further restrict to artworks matching those provenance criteria. Provenance event-level filters (transferType + provenanceLocation + provenanceDateFrom/To + categoryMethod + parseMethod + unsold/uncertain/gap/crossRef) compose on the same event row; party-level filters (party + positionMethod + partyRole) compose on the same party row. For demographic-filtered counts (e.g. female artists by century), use gender='female' directly or run search_persons to get vocab IDs, then pass them as creator.
 
-### 18. `find_similar`
+### 19. `find_similar`
 
 Finds artworks like a given one across 9 similarity channels. Takes one objectNumber; adds a pooled consensus. Generates an HTML comparison page with IIIF thumbnails across all 9 channels: Visual (image-embedding nearest neighbours), Related Variant (creator-invariant curator-declared edges: pendants, production stadia, different examples), Related Object (other curator-declared edges: pairs, sets, recto/verso, reproductions, general related-object links — tiered weights), Lineage (creator + assignment-qualifier overlap), Iconclass (subject-notation overlap), Description (Dutch-description embedding similarity), Theme (curatorial-theme set overlap, IDF-weighted), Depicted Person, and Depicted Place — plus a Pooled column blending all nine.
 
@@ -175,7 +191,7 @@ Not for free-text concept queries — use semantic_search. Not for filter-based 
 
 The result is a URL or file path to an HTML comparison page built for the user to open in a browser — present it as a link. The page itself is not fetchable by the model; the response text carries a trimmed per-channel summary (and structuredContent the full per-channel data) so questions about the comparison can be answered from the response rather than by re-querying each artwork.
 
-### 19. `semantic_search`
+### 20. `semantic_search`
 
 Free-text concept search by embedding similarity. For ideas like 'solitude' or 'vanitas' that resist metadata. Ranks by multilingual embedding similarity over a composite of each artwork's title, inscriptions, description and curatorial narrative, and returns that source text for grounding — use it to explain why results are relevant or to flag false positives.
 
@@ -189,7 +205,7 @@ Painting queries: paintings are underrepresented (prints and drawings outnumber 
 
 Multilingual: queries in Dutch, German, French and other languages are supported but may benefit from a wider result window or English reformulation if canonical works are missing.
 
-### 20. `multimodal_search`
+### 21. `multimodal_search`
 
 Find artworks by what they show, ranked over metadata, images and Iconclass. One query is matched in three channels of a shared multilingual embedding space: 'metadata' (title, inscriptions, description and curatorial narrative), 'image' (the artwork's photograph itself — finds depictions the catalogue never mentions), and 'iconclass' (the nearest Iconclass notations, then the artworks tagged with them). Results are fused by reciprocal rank; each carries its rank and similarity per channel plus matchedBy.
 

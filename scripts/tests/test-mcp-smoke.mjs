@@ -14,6 +14,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
+import { resolveDbPath } from "../../dist/utils/db.js";
 import path from "node:path";
 
 const PROJECT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -71,7 +72,7 @@ console.log(`  Found ${toolNames.length} tools: ${toolNames.join(", ")}`);
 
 // All 20 tools registered with ENABLE_FIND_SIMILAR=true and gemma.db present: 17 standard
 // (incl. find_similar + multimodal_search + search_inscriptions + get_conservation_history + get_artwork_bibliography + find_artworks_citing_publication) + 3 app (get_artwork_image,
-// remount_viewer, poll_viewer_commands).
+// remount_viewer, poll_viewer_commands). search_transcriptions joins them where transcriptions.db is present.
 const expectedTools = [
   "browse_set",
   "collection_stats",
@@ -93,6 +94,7 @@ const expectedTools = [
   "search_persons",
   "search_provenance",
   "semantic_search",
+  ...(resolveDbPath("TRANSCRIPTIONS_DB_PATH", "transcriptions.db") ? ["search_transcriptions"] : []),
 ].sort();
 
 assert(toolNames.length === expectedTools.length, `Tool count is ${expectedTools.length} (got ${toolNames.length})`);

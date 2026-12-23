@@ -105,6 +105,12 @@ One-shot diagnostic probes + apply script that surfaced and fixed 13 obsolete-TG
 | `geocoding/_tgn_obsolete_chain.py` | Python | Classifier: characterises the same 131-row gap as live-no-coords vs obsolete-with-replacement. Follows `dc:isReplacedBy` chains and re-queries replacements for coords. Surfaced the 13-row redirect fix. |
 | `geocoding/_tgn_apply_redirect_fix.py` | Python | Apply: writes the 13 redirected coords to `vocabulary` with `coord_method='deterministic'` + `coord_method_detail='tgn_via_replacement'`, inserts the replacement TGN URIs into `vocabulary_external_ids`, exports audit log to `data/backfills/2026-04-26-tgn-redirect-fix.tsv`. Applied 2026-04-26 to local DB; recurring TGN-deprecation check deferred to `harvest-v0.25-deferred-work.md` §6 for v0.26+ cycles. |
 
+## Transcriptions
+
+| Script | Lang | Description |
+|--------|------|-------------|
+| `build-transcriptions-db.mjs` | Node | Builds `transcriptions.db` for `search_transcriptions` from the pipeline's JSONL and label CSV. Input fields are listed in its header. Needs `dist/`. |
+
 ## Embeddings
 
 All runtime vector search (`semantic_search`, `multimodal_search`, find_similar's Description channel) reads `gemma.db` (EmbeddingGemma 2, 768d int8). `embeddings.db` (e5) is retired; its generators are in `legacy/`.
@@ -394,6 +400,7 @@ Imported from `dist/` or run against in-memory SQLite — no `data/` access. The
 | `test-placetype-labels.mjs` | Unit tests for `placetypeLabels` (`src/placetypeLabels.ts`). |
 | `test-oai-deletions.mjs` | Unit test for OAI-PMH deleted-record surfacing (`header @status="deleted"`, #394). |
 | `test-vocabdb-fixture.mjs` | Hermetic characterization tests for `VocabularyDb` (plans/003): a tiny synthetic fixture DB locks in core query-builder behaviour. |
+| `test-search-transcriptions.mjs` | Word folding, query syntax, `build-transcriptions-db.mjs` and `search_transcriptions` on fixture DBs. Needs `dist/`. |
 | `test-cli-usage.mjs` | CLI argument handling on the fixture DB: per-verb `--max` mapping, unknown/missing flags → exit 2, every `--help` example passes `--show-call`. Needs `dist/`. |
 | `test-cli-render.mjs` | CLI output contract on the fixture DB: JSONL/`--json`/`--table`/`--fields`/`--stdin`, stderr counts and `note:` lines. Needs `dist/`. Shares `cli-fixture.mjs` with `test-cli.mjs`. |
 | `test-harvest-run-provenance.py` | Python unit tests for the harvest run-provenance helpers in `harvest-vocabulary-db.py` (#230). |

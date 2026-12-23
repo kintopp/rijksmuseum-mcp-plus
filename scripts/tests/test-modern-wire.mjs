@@ -17,9 +17,11 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
+import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 import { EXPECTED_TOOL_COUNT as TOOL_COUNT } from "./fixture-client.mjs";
 
 const VOCAB_DB_PATH = buildFixture("fixture-modern-wire.db");
+const TRANSCRIPTIONS_DB_PATH = buildTranscriptionsFixture("fixture-modern-wire-transcriptions.db");
 
 const PORT = process.env.TEST_PORT ?? "31339";
 const MODERN = "2026-07-28";
@@ -36,7 +38,7 @@ const parse = (text) => { try { return JSON.parse(text.replace(/^event:.*\ndata:
 
 // ── HTTP ──────────────────────────────────────────────────────────
 const child = spawn("node", ["dist/index.js"], {
-  env: { ...process.env, PORT, ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", VOCAB_DB_PATH },
+  env: { ...process.env, PORT, ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", VOCAB_DB_PATH, TRANSCRIPTIONS_DB_PATH },
   stdio: ["ignore", "ignore", "pipe"],
 });
 await new Promise((resolve, reject) => {
@@ -167,7 +169,7 @@ try {
 // ── stdio ─────────────────────────────────────────────────────────
 console.log("stdio, modern wire");
 const sp = spawn("node", ["dist/index.js"], {
-  env: { ...process.env, ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", VOCAB_DB_PATH },
+  env: { ...process.env, ENABLE_FIND_SIMILAR: "true", MCP_SKIP_STARTUP_WARM: "1", VOCAB_DB_PATH, TRANSCRIPTIONS_DB_PATH },
   stdio: ["pipe", "pipe", "ignore"],
 });
 const pending = new Map();
