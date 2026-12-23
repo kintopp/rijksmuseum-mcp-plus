@@ -729,8 +729,9 @@ The CLI uses the same `callTool` and returns the same rows the AI assistant sees
   live schema, so they never drift from the server.
 - **Project aggressively with `--fields`.** Repeated JSON keys across many rows are pure token
   waste; ask for only what you need.
-- **Never silently truncate.** The stderr summary always states `N shown … of M` plus the exact
-  next-page flag (`--offset` or `--resumption-token`).
+- **Never silently truncate.** The stderr summary states `N shown … of M` plus the exact
+  next-page flag (`--offset` or `--resumption-token`). `semantic`, `multimodal` and `transcription-topics`
+  rank by closeness and have no total, so theirs ends in `pass --offset N for more, if any`.
 - **Branch on exit codes**: `0` ok, `1` tool/connection error (prose hint on stderr), `2` usage error.
 - **Dry-run with `--show-call`** to verify the resolved `{tool, arguments}` before spending a call.
 

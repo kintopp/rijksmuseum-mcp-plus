@@ -42,20 +42,21 @@ class UsageError extends Error {}
 // ── Verb → tool table (presentation metadata only; schemas come from listTools) ──
 // `pos`  = which input param the first positional maps to.
 // `list` = key in structuredContent holding the result array (list tools).
-// `total`= key holding the count used for the pagination summary.
+// `total`= key holding the number of matches, for the pagination summary. Absent for the ranked searches: their
+//           `returnedCount` is the number of rows on this page.
 // `page` = "offset" (maxResults+offset), "token" (resumptionToken) or "full" (first few, --full for all).
 // `cap` = the tool's result-cap param that --max/-n resolves to; absent → --max is a usage error.
 // `alt` = {param: list key} — when that param is sent, rows come back under that key instead of `list`.
 // `aside` = top-level keys outside the rows, which neither JSONL nor --fields can reach.
 const VERBS = {
   search:       { tool: "search_artwork",        pos: "query",        list: "results",  total: "totalResults",  page: "offset", cap: "maxResults", alt: { compact: "ids" }, aside: ["facets"] },
-  semantic:     { tool: "semantic_search",       pos: "query",        list: "results",  total: "returnedCount", page: "offset", cap: "maxResults" },
-  multimodal:   { tool: "multimodal_search",     pos: "query",        list: "results",  total: "returnedCount", page: "offset", cap: "maxResults" },
+  semantic:     { tool: "semantic_search",       pos: "query",        list: "results", page: "offset", cap: "maxResults" },
+  multimodal:   { tool: "multimodal_search",     pos: "query",        list: "results", page: "offset", cap: "maxResults" },
   persons:      { tool: "search_persons",        pos: "name",         list: "persons",  total: "totalResults",  page: "offset", cap: "maxResults" },
   provenance:   { tool: "search_provenance",     pos: "party",        list: "results",  total: "totalArtworks", page: "offset", cap: "maxResults", alt: { creditLineQuery: "creditLineResults" }, aside: ["facets"] },
   inscriptions: { tool: "search_inscriptions",   pos: "text",         list: "results",  total: "totalConfirmed", page: "offset", cap: "maxResults" },
   transcriptions: { tool: "search_transcriptions", pos: "query",      list: "results",  total: "totalResults",  page: "offset", cap: "maxResults" },
-  "transcription-topics": { tool: "semantic_search_transcriptions", pos: "query", list: "results", total: "returnedCount", page: "offset", cap: "maxResults" },
+  "transcription-topics": { tool: "semantic_search_transcriptions", pos: "query", list: "results", page: "offset", cap: "maxResults" },
   details:      { tool: "get_artwork_details",   pos: "objectNumber", single: true },
   conservation: { tool: "get_conservation_history", pos: "objectNumber", single: true },
   bibliography: { tool: "get_artwork_bibliography", pos: "objectNumber", list: "entries", total: "total", page: "full" },
@@ -415,6 +416,7 @@ function paginationSummary(verbCfg, data, list, flags) {
       if (list.length && offset + list.length < total) parts.push(`pass --offset ${offset + list.length} for more`);
     } else {
       parts.push(`${list.length} shown (offset ${offset})`);
+      if (list.length) parts.push(`pass --offset ${offset + list.length} for more, if any`);
     }
   } else if (verbCfg.page === "full") {
     parts.push(`${list.length} shown${ofTotal}`);

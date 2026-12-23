@@ -10,11 +10,13 @@
  *     "0 shown … pass --offset 0"; the key must follow the request, not which array is non-empty.
  *   - a capped/partial/multi-valued result reads as complete: the text-channel caveat is
  *     not restated as a `note:` line.
+ *   - a ranked search, which has no total, presents its page size as one ("3 shown of 3").
  *   - --quiet / --json / --fields / --table / --stdin contracts drift.
  *
  * Run:  node scripts/tests/test-cli-render.mjs   (needs npm run build)
  */
-import { fixtureCli, parseJson as parse, jsonlRows as jsonl } from "./cli-fixture.mjs";
+import http from "node:http";
+import { fixtureCli, runCli, parseJson as parse, jsonlRows as jsonl } from "./cli-fixture.mjs";
 
 const cli = fixtureCli("cli-render");
 
@@ -84,6 +86,35 @@ check(single.code === 0 && single.stdout === '{"objectNumber":"FX-1","title":"Th
 // ── `full` paging reports the total ────────────────────────────────────────────
 check(bib.code === 0 && jsonl(bib.stdout).length === 3 && bib.stderr === "3 shown of 3\n",
   "bibliography summary shows N of total (no --full hint when complete)");
+
+// ── Ranked searches have no total ──────────────────────────────────────────────
+// They need gemma.db and the query model, so a stub MCP server answers with the shape they share.
+{
+  const TOOLS = { semantic: "semantic_search", multimodal: "multimodal_search", "transcription-topics": "semantic_search_transcriptions" };
+  const stub = http.createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { id, method, params } = body ? JSON.parse(body) : {};
+    if (id === undefined) return res.writeHead(req.method === "POST" ? 202 : 405).end();
+    const inputSchema = { type: "object", properties: { query: { type: "string" }, maxResults: { type: "integer" }, offset: { type: "integer" } } };
+    const rows = (params?.arguments?.offset ?? 0) >= 6 ? [] : [1, 2, 3].map((n) => ({ objectNumber: `FX-${n}` }));
+    const result = {
+      initialize: () => ({ protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "stub", version: "0" } }),
+      "tools/list": () => ({ tools: Object.values(TOOLS).map((name) => ({ name, inputSchema })) }),
+      "tools/call": () => ({ content: [], structuredContent: { returnedCount: rows.length, results: rows } }),
+    }[method]();
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, result }));
+  });
+  await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
+  const ranked = (verb, ...args) => runCli(["--http", `http://127.0.0.1:${stub.address().port}/mcp`, verb, "x", "--max", "3", ...args]);
+  for (const verb of Object.keys(TOOLS)) {
+    const r = await ranked(verb);
+    check(r.code === 0 && r.stderr === "3 shown (offset 0); pass --offset 3 for more, if any\n", `${verb}: the page size is not given as a total`);
+  }
+  check((await ranked("semantic", "--offset", "3")).stderr === "3 shown (offset 3); pass --offset 6 for more, if any\n", "…and the next offset counts on from this one");
+  check((await ranked("semantic", "--offset", "6")).stderr === "0 shown (offset 6)\n", "…and an empty page suggests no further one");
+  stub.close();
+}
 
 // ── Notes restate caveats the JSONL drops ──────────────────────────────────────
 check(stats.code === 0 && stats.stderr === [
