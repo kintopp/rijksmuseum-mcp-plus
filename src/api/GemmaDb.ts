@@ -50,7 +50,6 @@ export class GemmaDb {
   private stmtNotationKnn: Statement | null = null;
   private stmtStoredVector: Statement | null = null;
   private stmtNeighbours: Statement | null = null;
-  private tables: GemmaVectorTable[] = [];
   private twoStage = new Map<GemmaVectorTable, TwoStageIndex>();
 
   constructor() {
@@ -77,7 +76,7 @@ export class GemmaDb {
       // mmap only adds file pages to RSS — the coarse chunks would be resident twice.
       if (this.coarseDims) this.db.pragma("mmap_size = 0");
 
-      this.tables = ["metadata", "images"];
+      const tables: GemmaVectorTable[] = ["metadata", "images"];
       const hasTable = (name: string): boolean =>
         !!this.db!.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
       if (hasTable("gemma_description_neighbours")) {
@@ -85,10 +84,10 @@ export class GemmaDb {
           "SELECT neighbour_ids, similarities FROM gemma_description_neighbours WHERE artwork_id = ?",
         );
       } else if (this.coarseDims && hasTable("gemma_descriptions_vectors")) {
-        this.tables.push("descriptions");
+        tables.push("descriptions");
         this.stmtStoredVector = this.db.prepare("SELECT embedding FROM gemma_descriptions_vectors WHERE artwork_id = ?");
       }
-      for (const t of this.tables) {
+      for (const t of tables) {
         if (this.coarseDims) {
           this.twoStage.set(t, new TwoStageIndex(this.db, {
             channel: t, vectorTable: `gemma_${t}_vectors`, idColumn: "artwork_id",

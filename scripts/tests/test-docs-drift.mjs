@@ -150,14 +150,13 @@ const squash = (s) => s.replace(/\s+/g, " ").trim();
 const staleMirror = (what) =>
   fail(`${what}: docs/mcp-server+tool-descriptions.md no longer mirrors the live server — run scripts/sync-tool-descriptions.mjs`);
 
-// Fixture servers send a shorter text, so test-description-gloss.mjs can't see the full one outgrow the clients' cut.
-const quotedLength = [...(/## Server Description\n\n([\s\S]*?)\n\n---/.exec(mirror)?.[1] ?? "").replace(/^> ?/gm, "")].length;
-if (quotedLength >= 2048) fail(`the full server instructions are ${quotedLength} chars; clients cut them at 2048`);
-
 // The instructions block is hand-written prose with no other owner, so it is
 // the part of the mirror most prone to silent drift.
 const quotedBlock = /## Server Description\n\n([\s\S]*?)\n\n---/.exec(mirror)?.[1] ?? "";
 let quotedInstructions = quotedBlock.split("\n").map((l) => l.replace(/^> ?/, "")).join("\n");
+// Fixture servers send a shorter text, so test-description-gloss.mjs can't see the full one outgrow the clients' cut.
+const quotedLength = [...quotedInstructions].length;
+if (quotedLength >= 2048) fail(`the full server instructions are ${quotedLength} chars; clients cut them at 2048`);
 // The mirror quotes the production (gemma.db) text; without it both semantic_search mentions drop.
 quotedInstructions = quotedInstructions.replace(", semantic_search_transcriptions (topics)", "");
 if (!HAS_GEMMA_DB) {

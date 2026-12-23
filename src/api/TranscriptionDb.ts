@@ -121,7 +121,8 @@ export class TranscriptionDb {
       params.push(label);
     }
     // CROSS JOIN fixes the order: full-text matches first, then their rows.
-    const from = match ? "transcriptions_fts CROSS JOIN images i ON i.image_id = transcriptions_fts.rowid" : "images i";
+    // Without a query, the covering index keeps the scan off the pages that hold the texts.
+    const from = match ? "transcriptions_fts CROSS JOIN images i ON i.image_id = transcriptions_fts.rowid" : "images i INDEXED BY idx_images_object";
     return this.db!.prepare(`
       SELECT i.image_id AS imageId, i.object_number AS objectNumber FROM ${from}
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { VocabularyDb, formatDateRange, pluralize } from "../../api/VocabularyDb.js";
-import { TranscriptionDb, type TranscriptionFilters } from "../../api/TranscriptionDb.js";
+import { TranscriptionDb, type TranscribedImage, type TranscriptionFilters } from "../../api/TranscriptionDb.js";
 import { transcriptExcerpts } from "../../utils/transcriptText.js";
 import {
   ANN_READ_CLOSED,
@@ -22,12 +22,32 @@ import { TranscriptionSearchOutput } from "../outputSchemas.js";
 /** Characters of full transcription in one response. It is sent twice (text and structured). */
 const FULL_TEXT_BUDGET = 40_000;
 
-const toArray = (v: unknown): string[] | undefined =>
-  v === undefined ? undefined : (Array.isArray(v) ? v : [v]).map((s: string) => s.toLowerCase().replace(/_/g, " "));
+/** Labels as the database stores them: lower case, spaces for underscores. */
+export const toLabels = (v?: string | string[]): string[] | undefined =>
+  v === undefined ? undefined : [v].flat().map((s) => s.toLowerCase().replace(/_/g, " "));
 
 export function unknownLabelWarnings(param: string, given: string[] | undefined, known: string[]): string[] {
   const unknown = (given ?? []).filter((v) => !known.includes(v));
   return unknown.length ? [`${param}: no image is labelled ${unknown.map((v) => `'${v}'`).join(" or ")}. Labels in use: ${known.join(", ")}.`] : [];
+}
+
+/** The fields that open each result of both transcription searches, in the order of `images`. */
+export function catalogueFields(vocabDb: VocabularyDb, images: TranscribedImage[]) {
+  const artIds = vocabDb.batchLookupArtIds(images.map((i) => i.objectNumber));
+  const metaMap = vocabDb.batchLookupByArtId([...artIds.values()]);
+  return images.map(({ objectNumber, documentTypes, contains }) => {
+    const meta = metaMap.get(artIds.get(objectNumber) ?? -1);
+    const date = meta && formatDateRange(meta.dateEarliest, meta.dateLatest);
+    return {
+      objectNumber,
+      title: meta?.title ?? "(not in this server's catalogue snapshot)",
+      creator: meta?.creator ?? "",
+      ...(date && { date }),
+      url: `https://www.rijksmuseum.nl/en/collection/${objectNumber}`,
+      documentTypes,
+      contains,
+    };
+  });
 }
 
 export function registerTranscriptionsTools(
@@ -90,8 +110,8 @@ export function registerTranscriptionsTools(
         query: args.query,
         match: args.match,
         objectNumber: args.objectNumber,
-        documentType: toArray(args.documentType),
-        contains: toArray(args.contains),
+        documentType: toLabels(args.documentType),
+        contains: toLabels(args.contains),
       };
       const catalogueFilters = { creationDate: args.creationDate, creator: args.creator, type: args.type, subject: args.subject };
       if (![filters.query, filters.objectNumber, filters.documentType, filters.contains, ...Object.values(catalogueFilters)].some(Boolean)) {
@@ -144,28 +164,19 @@ export function registerTranscriptionsTools(
       }
 
       const offset = args.offset ?? 0;
-      const page = images.slice(offset, offset + (args.maxResults ?? TOOL_LIMITS.search_transcriptions.default));
-      const pageArtIds = vocabDb.batchLookupArtIds(page.map((i) => i.objectNumber));
-      const metaMap = vocabDb.batchLookupByArtId([...pageArtIds.values()]);
+      const page = images.slice(offset, offset + (args.maxResults ?? TOOL_LIMITS.search_transcriptions.default))
+        .map((i) => transcriptionDb.getImage(i.imageId));
+      const catalogue = catalogueFields(vocabDb, page);
 
       // 50 images with 3 excerpts each would come close to the host's limit on result size.
       const excerptsPerImage = args.objectNumber ? 10 : page.length > 20 ? 1 : 3;
       let textBudget = FULL_TEXT_BUDGET;
-      const results = page.map(({ imageId, objectNumber }) => {
-        const image = transcriptionDb.getImage(imageId);
-        const meta = metaMap.get(pageArtIds.get(objectNumber) ?? -1);
-        const date = meta && formatDateRange(meta.dateEarliest, meta.dateLatest);
+      const results = page.map((image, i) => {
         const fullText = image.text ?? "";
         const text = args.objectNumber && !args.query ? fullText.slice(0, textBudget) : undefined;
         textBudget -= text?.length ?? 0;
         return {
-          objectNumber,
-          title: meta?.title ?? "(not in this server's catalogue snapshot)",
-          creator: meta?.creator ?? "",
-          ...(date && { date }),
-          url: `https://www.rijksmuseum.nl/en/collection/${objectNumber}`,
-          documentTypes: image.documentTypes,
-          contains: image.contains,
+          ...catalogue[i],
           ...(found.groups.length > 0 && { excerpts: transcriptExcerpts(fullText, found.groups, excerptsPerImage) }),
           transcribed: image.text !== null,
           textLength: fullText.length,

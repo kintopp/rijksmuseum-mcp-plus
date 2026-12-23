@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { VocabularyDb, formatDateRange, pluralize } from "../../api/VocabularyDb.js";
+import { VocabularyDb, pluralize } from "../../api/VocabularyDb.js";
 import { GemmaDb } from "../../api/GemmaDb.js";
 import { GemmaModel } from "../../api/GemmaModel.js";
 import type { TranscriptionDb } from "../../api/TranscriptionDb.js";
@@ -22,7 +22,7 @@ import {
   createLogger,
 } from "../helpers.js";
 import { TranscriptionTopicSearchOutput } from "../outputSchemas.js";
-import { unknownLabelWarnings } from "./transcriptions.js";
+import { catalogueFields, toLabels, unknownLabelWarnings } from "./transcriptions.js";
 import { transcriptionTopicCache, transcriptionTopicInflight } from "../state.js";
 
 /** Images taken from each of the page and passage rankings. Fixed so that every page is cut from the same list. */
@@ -172,34 +172,18 @@ export function registerTranscriptionTopicTools(
         stats?.recordPhase("semantic_search_transcriptions", "scan", performance.now() - tScan);
 
         const images = page.map((h) => transcriptionDb.getImage(h.imageId));
-        const artIds = vocabDb.batchLookupArtIds(images.map((i) => i.objectNumber));
-        const metaMap = vocabDb.batchLookupByArtId([...artIds.values()]);
-        return respond(page.map((h, i) => {
-          const image = images[i];
-          const meta = metaMap.get(artIds.get(image.objectNumber) ?? -1);
-          const date = meta && formatDateRange(meta.dateEarliest, meta.dateLatest);
-          return {
-            rank: offset + i + 1,
-            objectNumber: image.objectNumber,
-            title: meta?.title ?? "(not in this server's catalogue snapshot)",
-            creator: meta?.creator ?? "",
-            ...(date && { date }),
-            url: `https://www.rijksmuseum.nl/en/collection/${image.objectNumber}`,
-            documentTypes: image.documentTypes,
-            contains: image.contains,
-            hasGaps: image.hasGaps,
-            ...(passages[i] && { passage: passages[i] }),
-            ...(h.image && { imageSimilarity: round(h.image.similarity) }),
-          };
-        }));
+        const fields = catalogueFields(vocabDb, images);
+        return respond(page.map((h, i) => ({
+          rank: offset + i + 1,
+          ...fields[i],
+          hasGaps: images[i].hasGaps,
+          ...(passages[i] && { passage: passages[i] }),
+          ...(h.image && { imageSimilarity: round(h.image.similarity) }),
+        })));
       });
     }),
   );
 }
-
-/** Labels as the database stores them: lower case, spaces for underscores. */
-const toLabels = (v?: string | string[]): string[] | undefined =>
-  v === undefined ? undefined : [v].flat().map((s) => s.toLowerCase().replace(/_/g, " "));
 
 const round = (x: number) => Math.round(x * 1000) / 1000;
 

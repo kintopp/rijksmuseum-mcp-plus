@@ -35,6 +35,7 @@ export class TranscriptionVectors {
   private passages!: TwoStageIndex;
   private scale = 127;
   private stmtPassageIds!: Statement;
+  private stmtPassageImage!: Statement;
   private stmtPassage!: Statement;
   private artIdByImage: Int32Array | null = null;
   readonly buildId: string = "none";
@@ -60,8 +61,9 @@ export class TranscriptionVectors {
       this.stmtPassageIds = db.prepare(
         "SELECT passage_id FROM transcription_passages WHERE image_id IN (SELECT value FROM json_each(?))",
       ).pluck();
+      this.stmtPassageImage = db.prepare("SELECT image_id FROM transcription_passages WHERE passage_id = ?").pluck();
       this.stmtPassage = db.prepare(`
-        SELECT p.image_id AS imageId, i.text, p.start_offset AS start, p.end_offset AS end
+        SELECT i.text, p.start_offset AS start, p.end_offset AS end
         FROM transcription_passages p JOIN images i ON i.image_id = p.image_id WHERE p.passage_id = ?
       `);
       this.scale = Number(meta.get("int8_scale"));
@@ -105,7 +107,7 @@ export class TranscriptionVectors {
     let rank = 0;
     const passageIds = imageIds && this.passageIds(imageIds);
     for (const { id, similarity } of this.passages.search(q, depth * PASSAGES_PER_IMAGE, passageIds)) {
-      const h = entry(this.passage(id).imageId);
+      const h = entry(this.stmtPassageImage.get(id) as number);
       if (h.passage) continue;
       h.passage = { rank: ++rank, similarity, passageId: id };
       h.score += 1 / (RRF_K + rank);
@@ -123,7 +125,7 @@ export class TranscriptionVectors {
   }
 
   passageText(passageId: number): string {
-    const { text, start, end } = this.passage(passageId);
+    const { text, start, end } = this.stmtPassage.get(passageId) as { text: string; start: number; end: number };
     return text.slice(start, end);
   }
 
@@ -143,9 +145,5 @@ export class TranscriptionVectors {
 
   private passageIds(imageIds: number[]): number[] {
     return this.stmtPassageIds.all(JSON.stringify(imageIds)) as number[];
-  }
-
-  private passage(passageId: number): { imageId: number; text: string; start: number; end: number } {
-    return this.stmtPassage.get(passageId) as { imageId: number; text: string; start: number; end: number };
   }
 }

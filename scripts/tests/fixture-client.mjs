@@ -16,8 +16,9 @@ import { resolveDbPath } from "../../dist/utils/db.js";
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-// Full roster with ENABLE_FIND_SIMILAR=true. Bump when a tool is added; it is
-// pinned so a SHRINKING roster can't quietly shrink the gates that count it.
+// Full roster with ENABLE_FIND_SIMILAR=true, less semantic_search_transcriptions (see below).
+// Bump when a tool is added; it is pinned so a SHRINKING roster can't quietly shrink the
+// gates that count it.
 export const TOOL_COUNT = 21;
 
 // No fixture stands in for the Gemma DB, so semantic_search and multimodal_search
