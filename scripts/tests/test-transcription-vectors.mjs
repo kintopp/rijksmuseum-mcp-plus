@@ -156,8 +156,13 @@ await test("filters that leave no transcription say so", async () => {
   for (const filter of [{ documentType: "menu" }, { contains: "map" }]) {
     const r = await call({ query: "king", ...filter });
     assert.equal(r.returnedCount, 0);
-    assert.match(r.warnings[0], /No transcribed image matches/);
+    assert.match(r.warnings.at(-1), /No transcribed image matches/);
   }
+});
+await test("an unknown label is reported when another one matches", async () => {
+  const r = await call({ query: "king", documentType: ["cover", "pamphlet"] });
+  assert.deepEqual(found(r), ["FX-6"]);
+  assert.match(r.warnings[0], /'pamphlet'.*report or pamphlet/);
 });
 await test("depicts ranks a work that matches text and picture above one that matches the text only", async () => {
   const r = await call({ query: "king", depicts: "ship" });

@@ -36,7 +36,7 @@ Results are ranked differently depending on which filters are active:
 | `search_persons` | 25 | 100 | `offset` | Authority-record search; feed `vocabId` into `search_artwork({creator})` |
 | `search_inscriptions` | 20 | 100 | `offset` | Runtime parse; a broad single facet can trip the candidate cap (`candidatesCapped`) |
 | `search_transcriptions` | 15 | 50 | `offset` | One result per image. Falls back from all words to any word when `match` is omitted (`matchMode`) |
-| `semantic_search_transcriptions` | 10 | 50 | `offset` | Fixed ranking of about 250 images; no total, since every image has some similarity |
+| `semantic_search_transcriptions` | 10 | 50 | `offset` | Fixed ranking of the nearest few hundred images, or more with `depicts`; no total, since every image has some similarity |
 | `collection_stats` | 25 | 500 | `offset` | Returns compact text tables; high max for comprehensive distributions |
 | `browse_set` | 10 | 50 | `resumptionToken` | Token is a stateless base64 offset over the local DB — **not** OAI-PMH, and not portable across DB upgrades |
 | `get_recent_changes` | 10 | 50 | `resumptionToken` | Genuine OAI-PMH token-based pagination |

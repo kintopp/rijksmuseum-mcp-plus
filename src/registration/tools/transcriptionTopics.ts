@@ -22,9 +22,10 @@ import {
   createLogger,
 } from "../helpers.js";
 import { TranscriptionTopicSearchOutput } from "../outputSchemas.js";
+import { unknownLabelWarnings } from "./transcriptions.js";
 import { transcriptionTopicCache, transcriptionTopicInflight } from "../state.js";
 
-/** Images ranked per query. Fixed so that every page is cut from the same list. */
+/** Images taken from each of the page and passage rankings. Fixed so that every page is cut from the same list. */
 const DEPTH = 250;
 /** With `depicts`, images taken from each side before both similarities are computed for all of them. */
 const POOL_DEPTH = 500;
@@ -85,7 +86,7 @@ export function registerTranscriptionTopicTools(
           z.number().int().min(1).max(TOOL_LIMITS.semantic_search_transcriptions.max).default(TOOL_LIMITS.semantic_search_transcriptions.default).optional(),
         ).describe(`Maximum images to return (1–${TOOL_LIMITS.semantic_search_transcriptions.max}, default ${TOOL_LIMITS.semantic_search_transcriptions.default}).`),
         offset: z.preprocess(stripNull, z.number().int().min(0).default(0).optional())
-          .describe(`Skip this many images (pagination). The ranking holds about ${DEPTH} images.`),
+          .describe(`Skip this many images (pagination). The ranking is limited to the nearest few hundred images, or more with depicts.`),
       }).strict(),
       ...withOutputSchema(TranscriptionTopicSearchOutput),
     },
@@ -125,6 +126,10 @@ export function registerTranscriptionTopicTools(
         // ── Filters → image_ids ──
         const documentType = toLabels(args.documentType);
         const contains = toLabels(args.contains);
+        warnings.push(
+          ...unknownLabelWarnings("documentType", documentType, transcriptionDb.documentTypes),
+          ...unknownLabelWarnings("contains", contains, transcriptionDb.containsLabels),
+        );
         const catalogue = resolvePrefilter(vocabDb, {
           creationDate: args.creationDate, creator: args.creator, type: args.type, subject: args.subject,
         });

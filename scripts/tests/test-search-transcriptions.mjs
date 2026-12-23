@@ -167,6 +167,20 @@ await test("a work in copyright is left out, and an absent work is explained", a
   assert.equal((await call({ query: "copyright" })).totalResults, 0);
   assert.match((await call({ objectNumber: "FX-9" })).warnings[0], /not in the transcription database/);
 });
+await test("a label filter that excludes a transcribed work does not make it absent", async () => {
+  const r = await call({ objectNumber: "FX-1", documentType: "cover" });
+  assert.equal(r.totalResults, 0);
+  assert.ok(!r.warnings?.some((w) => /not in the transcription database/.test(w)));
+});
+await test("suggests match: 'any' only where it was not tried, and names the filters", async () => {
+  for (const match of [undefined, "any"]) {
+    const r = await call({ query: "zzfoo zzbar", ...(match && { match }) });
+    assert.match(r.warnings[0], /zzfoo: 0, zzbar: 0\. Try other spellings/);
+    assert.doesNotMatch(r.warnings[0], /match: 'any'/);
+  }
+  assert.match((await call({ query: "zzfoo zzbar", match: "all" })).warnings[0], /match: 'any'/);
+  assert.match((await call({ query: "oorlogh courant", documentType: "cover" })).warnings[0], /limited by documentType: loosen/);
+});
 await test("needs a query or a filter", async () => {
   assert.equal((await call({ maxResults: 5 })).isError, true);
   assert.equal((await call({ query: "*" })).isError, true);

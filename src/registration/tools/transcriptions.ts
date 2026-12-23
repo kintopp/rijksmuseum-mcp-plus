@@ -25,6 +25,11 @@ const FULL_TEXT_BUDGET = 40_000;
 const toArray = (v: unknown): string[] | undefined =>
   v === undefined ? undefined : (Array.isArray(v) ? v : [v]).map((s: string) => s.toLowerCase().replace(/_/g, " "));
 
+export function unknownLabelWarnings(param: string, given: string[] | undefined, known: string[]): string[] {
+  const unknown = (given ?? []).filter((v) => !known.includes(v));
+  return unknown.length ? [`${param}: no image is labelled ${unknown.map((v) => `'${v}'`).join(" or ")}. Labels in use: ${known.join(", ")}.`] : [];
+}
+
 export function registerTranscriptionsTools(
   server: McpServer,
   transcriptionDb: TranscriptionDb | null,
@@ -93,13 +98,10 @@ export function registerTranscriptionsTools(
         return errorResponse("search_transcriptions needs a query or at least one filter (documentType, contains, objectNumber, creationDate, creator, type or subject).");
       }
 
-      const warnings: string[] = [];
-      const warnUnknown = (param: string, given: string[] | undefined, known: string[]) => {
-        const unknown = (given ?? []).filter((v) => !known.includes(v));
-        if (unknown.length) warnings.push(`${param}: no image is labelled ${unknown.map((v) => `'${v}'`).join(" or ")}. Labels in use: ${known.join(", ")}.`);
-      };
-      warnUnknown("documentType", filters.documentType, transcriptionDb.documentTypes);
-      warnUnknown("contains", filters.contains, transcriptionDb.containsLabels);
+      const warnings = [
+        ...unknownLabelWarnings("documentType", filters.documentType, transcriptionDb.documentTypes),
+        ...unknownLabelWarnings("contains", filters.contains, transcriptionDb.containsLabels),
+      ];
 
       const { candidates, warning } = resolvePrefilter(vocabDb, catalogueFilters);
       if (warning) warnings.push(warning);
@@ -126,9 +128,14 @@ export function registerTranscriptionsTools(
       }
       if (countBeforeNarrow === 0 && found.groups.length > 1) {
         const counts = transcriptionDb.countPerWord(found.groups).map((w) => `${w.label}: ${w.count}`).join(", ");
-        warnings.push(`Transcriptions with each word, ignoring filters: ${counts}. Try other spellings (a|b), a shorter stem (stem*) or match: 'any'.`);
+        const active = (["objectNumber", "documentType", "contains"] as const).filter((k) => filters[k]);
+        warnings.push(
+          `Transcriptions with each word, ignoring filters: ${counts}. ` +
+          (active.length ? `The search was limited by ${active.join(", ")}: loosen that, or try ` : "Try ") +
+          `other spellings (a|b)${args.match === "all" ? ", a shorter stem (stem*) or match: 'any'" : " or a shorter stem (stem*)"}.`,
+        );
       }
-      if (args.objectNumber && !args.query && countBeforeNarrow === 0) {
+      if (args.objectNumber && !args.query && !filters.documentType && !filters.contains && countBeforeNarrow === 0) {
         warnings.push(`${args.objectNumber} is not in the transcription database. Read its image with inspect_artwork_image instead.`);
       }
 
