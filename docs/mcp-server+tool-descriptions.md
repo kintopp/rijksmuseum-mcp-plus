@@ -219,7 +219,7 @@ Find printed documents by what their text is about, by embedding similarity. Ran
 
 Best for topics and events ('failed Spanish siege of a town', 'price list of surveying instruments') and for details deep in a long page. Weak on personal names, places and exact wording — use search_transcriptions for those.
 
-To draw on text and picture together, describe the picture in `depicts` and the text in `query` (query: 'mocking the government', depicts: 'a sinking ship'). Leave `depicts` out when only the text matters: it lowers the ranking of plain text pages.
+Titles and catalogue descriptions count in the ranking too, so to combine text and picture, first name both in `query` ('New Year wishes, women sweeping the street'). Add `depicts` to compare with the picture itself, for things the catalogue may not mention. Leave it out when only the text matters: it pushes plain text pages down.
 
 Always returns the nearest documents, even when none is about the topic, so read the passage before calling a result relevant. Similarities only compare results of one query. Coverage is partial: only part of the collection's printed documents has been transcribed, one image per work.
 

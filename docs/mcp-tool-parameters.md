@@ -359,7 +359,7 @@ Meaning-based search in the same machine-read texts. Ranks each image on two vec
 | Parameter | Description |
 |---|---|
 | `query` | **Required.** What the text is about, in any language |
-| `depicts` | What the same image shows. Results are then ranked on text and picture equally. Leave out when only the text matters. |
+| `depicts` | What the same image shows. Results are then ranked on text and picture equally. Leave out when only the text matters; the catalogue text is part of the ranking anyway, so naming the picture in `query` often works as well. |
 | `documentType` | Pre-filter by kind of document (string or array, OR-combined); values as in `search_transcriptions` |
 | `contains` | Pre-filter by what the image shows (string or array, AND-combined); values as in `search_transcriptions` |
 | `creationDate` | Pre-filter by date: exact year (`1672`) or wildcard (`16*`, `167*`) |

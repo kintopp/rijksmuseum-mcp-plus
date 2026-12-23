@@ -59,8 +59,9 @@ export function registerTranscriptionTopicTools(
         "Ask in modern English, Dutch or another language: old spelling and other wording in the document are matched by meaning.\n\n" +
         "Best for topics and events ('failed Spanish siege of a town', 'price list of surveying instruments') and for details deep in a long page. " +
         "Weak on personal names, places and exact wording — use search_transcriptions for those.\n\n" +
-        "To draw on text and picture together, describe the picture in `depicts` and the text in `query` " +
-        "(query: 'mocking the government', depicts: 'a sinking ship'). Leave `depicts` out when only the text matters: it lowers the ranking of plain text pages.\n\n" +
+        "Titles and catalogue descriptions count in the ranking too, so to combine text and picture, first name both in `query` " +
+        "('New Year wishes, women sweeping the street'). Add `depicts` to compare with the picture itself, for things the catalogue may not mention. " +
+        "Leave it out when only the text matters: it pushes plain text pages down.\n\n" +
         "Always returns the nearest documents, even when none is about the topic, so read the passage before calling a result relevant. " +
         "Similarities only compare results of one query. " +
         "Coverage is partial: only part of the collection's printed documents has been transcribed, one image per work.\n\n" +
@@ -70,7 +71,7 @@ export function registerTranscriptionTopicTools(
         "Not for what artworks show or what the catalogue says about them — use multimodal_search or semantic_search.",
       inputSchema: z.object({
         query: z.string().trim().min(1).describe("What the text is about, as a phrase or question (e.g. 'skeleton above a church door')."),
-        depicts: optMinStr().describe("Only when the picture matters too: what the same image shows. Results are ranked on both."),
+        depicts: optMinStr().describe("Only when the picture matters too: what the same image shows. Results are ranked on text and picture equally."),
         documentType: stringOrArray().describe(
           "Pre-filter by kind of document (OR-combined): newspaper, title page, book page, official notice, song or poem, advertisement, " +
           "event programme, report or pamphlet and others; see search_transcriptions."),
