@@ -14,9 +14,16 @@ export interface TranscriptionFilters {
   contains?: string[];
 }
 
+export interface ImageRef {
+  imageId: number;
+  objectNumber: string;
+}
+
 export interface TranscriptionMatches {
   /** Best match first; catalogue order without a query. */
-  images: { imageId: number; objectNumber: string }[];
+  images: ImageRef[];
+  /** Matches before `narrow` was applied. */
+  countBeforeNarrow: number;
   groups: QueryGroup[];
   matchMode?: "all" | "any";
 }
@@ -75,15 +82,17 @@ export class TranscriptionDb {
   get dbPath(): string | null { return this.dbPath_; }
   get rawDb(): DatabaseType | null { return this.db; }
 
-  find(filters: TranscriptionFilters): TranscriptionMatches {
+  /** `narrow` applies filters this database cannot; it runs before the fallback from all to any. */
+  find(filters: TranscriptionFilters, narrow = (images: ImageRef[]) => images): TranscriptionMatches {
     const groups = filters.query ? parseTranscriptQuery(filters.query) : [];
-    if (groups.length === 0) return { images: this.select(filters), groups };
-    if (filters.match) {
-      return { images: this.select(filters, queryMatch(groups, filters.match)), groups, matchMode: filters.match };
-    }
-    const all = this.select(filters, queryMatch(groups, "all"));
-    if (all.length > 0 || groups.length === 1) return { images: all, groups, matchMode: "all" };
-    return { images: this.select(filters, queryMatch(groups, "any")), groups, matchMode: "any" };
+    const run = (matchMode?: "all" | "any"): TranscriptionMatches => {
+      const matched = this.select(filters, matchMode && queryMatch(groups, matchMode));
+      return { images: narrow(matched), countBeforeNarrow: matched.length, groups, ...(matchMode && { matchMode }) };
+    };
+    if (groups.length === 0) return run();
+    if (filters.match) return run(filters.match);
+    const all = run("all");
+    return all.images.length > 0 || groups.length === 1 ? all : run("any");
   }
 
   /** Number of transcriptions each query word occurs in, ignoring the filters. */
@@ -92,7 +101,7 @@ export class TranscriptionDb {
     return groups.map((g) => ({ label: g.label, count: stmt.get(groupMatch(g)) as number }));
   }
 
-  private select(filters: TranscriptionFilters, match?: string): { imageId: number; objectNumber: string }[] {
+  private select(filters: TranscriptionFilters, match?: string): ImageRef[] {
     const where: string[] = [];
     const params: string[] = [];
     if (match) {
@@ -117,7 +126,7 @@ export class TranscriptionDb {
       SELECT i.image_id AS imageId, i.object_number AS objectNumber FROM ${from}
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY ${match ? "bm25(transcriptions_fts), " : ""}i.image_id
-    `).all(...params) as { imageId: number; objectNumber: string }[];
+    `).all(...params) as ImageRef[];
   }
 
   getImage(imageId: number): TranscribedImage {

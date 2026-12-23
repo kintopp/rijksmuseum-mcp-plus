@@ -54,6 +54,10 @@ await test("query punctuation cannot reach FTS5", () => {
   assert.equal(fts('NEAR(a:b) {x} -y "'), '("near a b") AND ("x") AND ("y")');
   assert.deepEqual(parseTranscriptQuery('| * "" ()'), []);
 });
+await test("refuses NOT, but takes the word itself", () => {
+  assert.throws(() => parseTranscriptQuery("courant NOT koning"), /NOT is not supported/);
+  assert.equal(fts('not "NOT"'), '("not") AND ("not")');
+});
 await test("excerpts quote the original spelling and prefer passages with more words", () => {
   const text = `Koning ${"x ".repeat(300)}de Koningh en de Oorlogh ${"y ".repeat(300)}Koning`;
   const [only] = transcriptExcerpts(text, parseTranscriptQuery("koning* oorlogh"), 1);
@@ -134,6 +138,18 @@ await test("unknown label lists the ones in use", async () => {
 await test("catalogue filters narrow the matches", async () => {
   assert.deepEqual(found(await call({ query: "koning*", creationDate: "164*" })), ["FX-1"]);
   assert.deepEqual(found(await call({ contains: "printed text", creator: "Rembrandt van Rijn" })), ["FX-1", "FX-6"]);
+});
+await test("falls back to any word within the filters, and the warning says so", async () => {
+  const byCreator = await call({ query: "koning* haarlem", creator: "Rembrandt van Rijn" });
+  assert.deepEqual([byCreator.matchMode, found(byCreator)], ["any", ["FX-1"]]);
+  assert.match(byCreator.warnings[0], /^No transcription that passes the filters has all/);
+  const byNumber = await call({ query: "koning* courant", objectNumber: "FX-3" });
+  assert.match(byNumber.warnings[0], /^No transcription that passes the filters has all/);
+});
+await test("NOT is reported as an error", async () => {
+  const r = await call({ query: "courant NOT koning*" });
+  assert.equal(r.isError, true);
+  assert.match(r.summary, /NOT is not supported/);
 });
 await test("says when the catalogue filters are what leaves nothing", async () => {
   const r = await call({ query: "courant", creationDate: "18*" });

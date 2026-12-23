@@ -101,34 +101,34 @@ export function registerTranscriptionsTools(
       warnUnknown("documentType", filters.documentType, transcriptionDb.documentTypes);
       warnUnknown("contains", filters.contains, transcriptionDb.containsLabels);
 
-      const found = transcriptionDb.find(filters);
-      if (args.query && found.groups.length === 0) {
-        return errorResponse("The query has no letters or digits to search for.");
-      }
-      let images = found.images;
-
       const { candidates, warning } = resolvePrefilter(vocabDb, catalogueFilters);
       if (warning) warnings.push(warning);
-      if (candidates && images.length > 0) {
-        const allowed = new Set(candidates);
-        const artIds = vocabDb.batchLookupArtIds(images.map((i) => i.objectNumber));
-        images = images.filter((i) => {
+      const allowed = candidates && new Set(candidates);
+      const found = transcriptionDb.find(filters, allowed && ((matched) => {
+        const artIds = vocabDb.batchLookupArtIds(matched.map((i) => i.objectNumber));
+        return matched.filter((i) => {
           const artId = artIds.get(i.objectNumber);
           return artId !== undefined && allowed.has(artId);
         });
-        if (images.length === 0) {
-          warnings.push(`${pluralize(found.images.length, "image")} matched before the catalogue filters (creationDate, creator, type, subject), which leave none. Loosen one of them; for the kind of document use documentType.`);
-        }
+      }));
+      if (args.query && found.groups.length === 0) {
+        return errorResponse("The query has no letters or digits to search for.");
+      }
+      const { images, countBeforeNarrow } = found;
+
+      if (images.length === 0 && countBeforeNarrow > 0) {
+        warnings.push(`${pluralize(countBeforeNarrow, "image")} matched before the catalogue filters (creationDate, creator, type, subject), which leave none. Loosen one of them; for the kind of document use documentType.`);
       }
 
       if (images.length > 0 && found.matchMode === "any" && !args.match) {
-        warnings.push("No transcription has all of these words, so these have at least one of them, best match first.");
+        const filtered = allowed || filters.objectNumber || filters.documentType || filters.contains;
+        warnings.push(`No transcription ${filtered ? "that passes the filters " : ""}has all of these words, so these have at least one of them, best match first.`);
       }
-      if (found.images.length === 0 && found.groups.length > 1) {
+      if (countBeforeNarrow === 0 && found.groups.length > 1) {
         const counts = transcriptionDb.countPerWord(found.groups).map((w) => `${w.label}: ${w.count}`).join(", ");
         warnings.push(`Transcriptions with each word, ignoring filters: ${counts}. Try other spellings (a|b), a shorter stem (stem*) or match: 'any'.`);
       }
-      if (args.objectNumber && !args.query && found.images.length === 0) {
+      if (args.objectNumber && !args.query && countBeforeNarrow === 0) {
         warnings.push(`${args.objectNumber} is not in the transcription database. Read its image with inspect_artwork_image instead.`);
       }
 

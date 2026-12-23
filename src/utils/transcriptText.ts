@@ -116,6 +116,7 @@ export function parseTranscriptQuery(query: string): QueryGroup[] {
       continue;
     }
     if (unit === "AND") continue;
+    if (unit === "NOT") throw new Error("NOT is not supported: words cannot be excluded. To search for the word itself, write it in lower case.");
     const tokens = transcriptTokens(unit).map((t) => t.norm);
     if (tokens.length === 0) continue;
     const term = { tokens, prefix: unit.endsWith("*") };
