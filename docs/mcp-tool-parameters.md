@@ -345,7 +345,7 @@ Full-text search in machine-read (OCR) text of printed documents: newspapers, pa
 | `objectNumber` | Only this work. Without a `query`, returns its full transcription in `text` (up to 40,000 characters); with one, up to 10 excerpts. |
 | `creationDate` | Date of the work: exact year (`1672`) or wildcard (`16*`, `167*`) |
 | `creator` | Maker of the work (string or array) |
-| `type` | Catalogue object type (string or array) |
+| `type` | Catalogue object type (string or array), often labelled in Dutch only: `krant`, `brochure`, `proclamatie`. Prefer `documentType`. |
 | `subject` | Catalogued subject (string or array) |
 | `offset` | Skip this many images (pagination) |
 | `maxResults` | 1–50 (default 15) |

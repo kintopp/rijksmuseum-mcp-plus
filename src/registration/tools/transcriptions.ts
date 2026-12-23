@@ -70,7 +70,7 @@ export function registerTranscriptionsTools(
         objectNumber: optMinStr().describe("Only this work. Without a query, returns its full transcription in `text`; with one, up to 10 excerpts."),
         creationDate: optMinStr().describe("Date of the work: exact year ('1672') or wildcard ('16*', '167*')."),
         creator: stringOrArray().describe("Maker of the work, including printers and publishers where catalogued."),
-        type: stringOrArray().describe("Object type in the catalogue (e.g. 'newspaper', 'pamphlet')."),
+        type: stringOrArray().describe("Object type in the catalogue, often labelled in Dutch only (e.g. 'krant', 'brochure', 'proclamatie'). Prefer documentType for the kind of document."),
         subject: stringOrArray().describe("Catalogued subject of the work."),
         maxResults: z.preprocess(stripNull,
           z.number().int().min(1).max(TOOL_LIMITS.search_transcriptions.max).default(TOOL_LIMITS.search_transcriptions.default).optional(),
@@ -116,6 +116,9 @@ export function registerTranscriptionsTools(
           const artId = artIds.get(i.objectNumber);
           return artId !== undefined && allowed.has(artId);
         });
+        if (images.length === 0) {
+          warnings.push(`${pluralize(found.images.length, "image")} matched before the catalogue filters (creationDate, creator, type, subject), which leave none. Loosen one of them; for the kind of document use documentType.`);
+        }
       }
 
       if (images.length > 0 && found.matchMode === "any" && !args.match) {
@@ -134,6 +137,8 @@ export function registerTranscriptionsTools(
       const pageArtIds = vocabDb.batchLookupArtIds(page.map((i) => i.objectNumber));
       const metaMap = vocabDb.batchLookupByArtId([...pageArtIds.values()]);
 
+      // 50 images with 3 excerpts each would come close to the host's limit on result size.
+      const excerptsPerImage = args.objectNumber ? 10 : page.length > 20 ? 1 : 3;
       let textBudget = FULL_TEXT_BUDGET;
       const results = page.map(({ imageId, objectNumber }) => {
         const image = transcriptionDb.getImage(imageId);
@@ -150,7 +155,7 @@ export function registerTranscriptionsTools(
           url: `https://www.rijksmuseum.nl/en/collection/${objectNumber}`,
           documentTypes: image.documentTypes,
           contains: image.contains,
-          ...(found.groups.length > 0 && { excerpts: transcriptExcerpts(fullText, found.groups, args.objectNumber ? 10 : 3) }),
+          ...(found.groups.length > 0 && { excerpts: transcriptExcerpts(fullText, found.groups, excerptsPerImage) }),
           transcribed: image.text !== null,
           textLength: fullText.length,
           hasGaps: image.hasGaps,

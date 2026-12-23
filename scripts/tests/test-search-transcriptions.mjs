@@ -116,6 +116,11 @@ await test("catalogue filters narrow the matches", async () => {
   assert.deepEqual(found(await call({ query: "koning*", creationDate: "164*" })), ["FX-1"]);
   assert.deepEqual(found(await call({ contains: "printed text", creator: "Rembrandt van Rijn" })), ["FX-1", "FX-6"]);
 });
+await test("says when the catalogue filters are what leaves nothing", async () => {
+  const r = await call({ query: "courant", creationDate: "18*" });
+  assert.equal(r.totalResults, 0);
+  assert.match(r.warnings[0], /^1 image matched before the catalogue filters/);
+});
 await test("objectNumber alone returns the cleaned text, with a query returns excerpts", async () => {
   const full = await call({ objectNumber: "FX-3" });
   assert.match(full.results[0].text, /^PROCLAMATIE\.\nKoning \| 3de\n\nDe Koning/);
