@@ -18,6 +18,7 @@ import { VocabularyDb } from "./api/VocabularyDb.js";
 import { GemmaDb } from "./api/GemmaDb.js";
 import { GemmaModel } from "./api/GemmaModel.js";
 import { TranscriptionDb } from "./api/TranscriptionDb.js";
+import { TranscriptionVectors } from "./api/TranscriptionVectors.js";
 import { ResponseCache } from "./utils/ResponseCache.js";
 import { UsageStats } from "./utils/UsageStats.js";
 import {
@@ -215,6 +216,7 @@ let vocabDb: VocabularyDb | null = null;
 let gemmaDb: GemmaDb | null = null;
 let gemmaModel: GemmaModel | null = null;
 let transcriptionDb: TranscriptionDb | null = null;
+let transcriptionVectors: TranscriptionVectors | null = null;
 
 async function initDatabases(): Promise<void> {
   await ensureDb(VOCAB_DB_SPEC);
@@ -227,6 +229,7 @@ async function initDatabases(): Promise<void> {
   }
   await ensureDb(TRANSCRIPTIONS_DB_SPEC);
   transcriptionDb = new TranscriptionDb();
+  transcriptionVectors = new TranscriptionVectors(transcriptionDb);
 }
 
 function buildMemoryDbHandles(): DbHandle[] {
@@ -318,7 +321,8 @@ function createServer(httpPort?: number): McpServer {
         (vectorSearch ? " When neither corpus carries the relevant language, prefer semantic_search." : "") + "\n\n" +
 
         (transcriptionDb?.available && vocabDb?.available
-          ? "Machine-read text of printed documents: search_transcriptions (words).\n\n"
+          ? "Machine-read text of printed documents: search_transcriptions (words)" +
+            (vectorSearch && transcriptionVectors?.available ? ", semantic_search_transcriptions (topics)" : "") + ".\n\n"
           : "") +
 
         (vectorSearch
@@ -334,7 +338,7 @@ function createServer(httpPort?: number): McpServer {
   );
 
   registerAll(server, sharedApiClient, sharedOaiClient, vocabDb, httpPort, usageStats,
-    { db: gemmaDb, model: gemmaModel }, transcriptionDb);
+    { db: gemmaDb, model: gemmaModel }, transcriptionDb, transcriptionVectors);
   return server;
 }
 
@@ -350,6 +354,7 @@ async function runStdio(): Promise<void> {
   if (process.env.MCP_SKIP_STARTUP_WARM !== "1") {
     if (vocabDb?.available) { vocabDb.warmCorePages(); vocabDb.warmSimilarCaches(); vocabDb.ensureCuratedSetsCache(); }
     if (gemmaDb?.available) await gemmaDb.loadCoarse(() => Promise.resolve());
+    if (transcriptionVectors?.available) await transcriptionVectors.loadCoarse(() => Promise.resolve());
   }
   // Factory runs once per connection; the opening exchange pins the protocol era.
   serveStdio(() => createServer(), {
@@ -701,6 +706,7 @@ async function runHttp(): Promise<void> {
       await Promise.all([
         gemmaModel?.available ? gemmaModel.embed("warmup") : undefined,
         gemmaDb?.available ? gemmaDb.loadCoarse(yieldTick) : undefined,
+        transcriptionVectors?.available ? transcriptionVectors.loadCoarse(yieldTick) : undefined,
       ]);
       ready = true;
       logInfo(`  Background warmup complete in ${Date.now() - t0}ms — /ready now true`, { warmupMs: Date.now() - t0 });

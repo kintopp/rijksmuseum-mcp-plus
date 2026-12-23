@@ -129,6 +129,7 @@ See [mcp-tool-parameters.md](mcp-tool-parameters.md) for the full parameter refe
 | `search_provenance` | Search ownership and provenance history across the roughly 48K artworks with parsed provenance records. Filter by party, transfer type, date range, location, price/currency, provenance gaps, and cross-references. Two layers: raw events and interpreted ownership periods. Sorting by price, date, event count, or duration. Includes provenance-of-provenance metadata (parse method, LLM enrichment reasoning). |
 | `search_inscriptions` | Structured search over inscriptions — collector's marks, signatures, dates, numbers, and transcribed text — parsed at query time from the catalogue's inscription field (no derived index). Filter by `collectorMark` (Lugt number), `transcribedText` (text written *on* the work), `inscriptionType`/`placement`/`technique` facets, or a blunt `text` match; `hasTranscribedText`/`excludeCollectorMarkOnly` strip ownership-stamp boilerplate. Facets combine within a single mark; each result carries `matchedInscriptions` (the gloss-deduped segments that matched). A query needs at least one narrowing filter, and a broad single facet trips a candidate cap (`candidatesCapped`, partial results). |
 | `search_transcriptions` | Full-text search in the machine-read text of printed documents (OCR, not proofread). Phrases, word beginnings and spelling alternatives; facets for `documentType` and `contains`, which also work without a query; catalogue filters `creationDate`, `creator`, `type`, `subject`. Returns excerpts in the original spelling, or the full transcription for one `objectNumber`. Requires the transcription database. |
+| `semantic_search_transcriptions` | Meaning-based search in the same texts: ranks by the whole page and by its closest passage, and returns the passage. `depicts` adds the picture to the ranking; filters as in `search_transcriptions`. Requires vectors in the transcription database, plus the Gemma database and query model. |
 | `find_similar` | Find artworks similar to a given artwork across nine independent signals (Visual, Description, Iconclass, Lineage, Theme, Related Variant, Related Object, Depicted Person, Depicted Place) plus a Pooled column blending all nine. Returns structured per-signal rankings and a Pooled consensus, plus a `pageUrl` to a rendered HTML comparison page. Feature-gated via `ENABLE_FIND_SIMILAR`; the Theme channel is separately gated via `ENABLE_THEME_SIMILAR`. |
 | `list_curated_sets` | List the curated collection sets (exhibitions, scholarly groupings, thematic collections) — a couple of hundred in the current harvest. Optional name filter. DB-backed. |
 | `browse_set` | Browse artworks in a curated set. DB-backed: returns DB-direct records with object numbers, titles, creators, dates, descriptions, extent text, image/IIIF URLs, and a stable lodUri. Pagination via resumption token. |
@@ -136,7 +137,7 @@ See [mcp-tool-parameters.md](mcp-tool-parameters.md) for the full parameter refe
 | `remount_viewer` | App-only: switch the open viewer to a different artwork while preserving the `viewUUID`. Called by the viewer iframe during in-viewer related-artwork navigation; not invoked directly by agents. |
 | `poll_viewer_commands` | App-only: poll for pending viewer navigation commands. Used by the artwork viewer; not called directly by agents. |
 
-**Structured output:** all 21 tools return typed structured data (`structuredContent`) alongside the text summary. MCP clients that support `outputSchema` ([spec](https://modelcontextprotocol.io/specification/2025-11-25)) receive machine-readable results for richer UI rendering. Set `STRUCTURED_CONTENT=false` to disable if your client has compatibility issues.
+**Structured output:** all 22 tools return typed structured data (`structuredContent`) alongside the text summary. MCP clients that support `outputSchema` ([spec](https://modelcontextprotocol.io/specification/2025-11-25)) receive machine-readable results for richer UI rendering. Set `STRUCTURED_CONTENT=false` to disable if your client has compatibility issues.
 
 #### Resources
 
@@ -157,7 +158,7 @@ flowchart LR
 
     AI <-->|"MCP tool calls
     (agentic loop)"| Server["rijksmuseum-mcp+
-    21 tools"]
+    22 tools"]
 
     Server --> Search["Search & Discovery
     structured filters,
@@ -206,9 +207,9 @@ flowchart LR
 | Path | Role |
 |---|---|
 | `src/index.ts` | Dual-transport entry (stdio + HTTP). Express routes, `ensureDb` (URL-gated DB download), Origin + IP middleware, background warm-up, graceful shutdown |
-| `src/registration.ts` | Thin dispatcher: calls the thirteen `register*Tools()` functions and registers the viewer app resource. Re-exports helper/state symbols used by tests |
+| `src/registration.ts` | Thin dispatcher: calls the fourteen `register*Tools()` functions and registers the viewer app resource. Re-exports helper/state symbols used by tests |
 
-**Tool families** — `src/registration/tools/`, 21 tools total
+**Tool families** — `src/registration/tools/`, 22 tools total
 
 | Path | Tools |
 |---|---|
@@ -217,7 +218,7 @@ flowchart LR
 | `provenance.ts` | `search_provenance`, `get_recent_changes` — the only OAI-PMH consumer |
 | `bibliography.ts` | `get_artwork_bibliography`, `find_artworks_citing_publication` |
 | `sets.ts` | `list_curated_sets`, `browse_set` (DB-backed) |
-| `stats.ts` / `details.ts` / `similar.ts` / `semantic.ts` / `multimodal.ts` / `inscriptions.ts` / `transcriptions.ts` / `conservation.ts` | one tool each |
+| `stats.ts` / `details.ts` / `similar.ts` / `semantic.ts` / `multimodal.ts` / `inscriptions.ts` / `transcriptions.ts` / `transcriptionTopics.ts` / `conservation.ts` | one tool each |
 
 **Registration support** — `src/registration/`
 
@@ -240,6 +241,8 @@ flowchart LR
 | `RijksmuseumApiClient.ts` | IIIF image info + region fetch, response cache |
 | `GemmaModel.ts` | EmbeddingGemma 2 text-tower query encoding (transformers.js, ONNX on CPU) |
 | `TranscriptionDb.ts` | Full-text and label search over machine transcriptions (`transcriptions.db`) |
+| `TranscriptionVectors.ts` | Meaning-based ranking over the page and passage vectors in `transcriptions.db` |
+| `TwoStageIndex.ts` | In-memory coarse scan plus exact rescore, shared by `GemmaDb` and `TranscriptionVectors` |
 | `vocab-format.ts` | Label and date-range formatting helpers |
 
 **Domain modules** — `src/`: `provenance.ts` + `provenance-grammar.peggy` / `provenance-peg.ts` / `provenance-interpret.ts` (three-layer provenance parser), `inscriptions.ts` (query-time inscription parser), `similarHtml.ts` and `enrichmentReviewHtml.ts` (HTML page templates), `types.ts` (IIIF + OAI-PMH interfaces), `places.json` / `placetype-labels.json` / `placetypeLabels.ts` (place gazetteer).
@@ -276,6 +279,8 @@ The following APIs are used only during the **offline harvest** (not at runtime)
 
 **Transcription database:** An optional SQLite database of machine transcriptions, built by `scripts/build-transcriptions-db.mjs`. `images` holds one row per image with its text, the model that read it and a flag for missing passages; `image_document_types` (up to two per image, by likelihood) and `image_contains` hold the classifier's labels. The full-text index is contentless: it stores words folded by `src/utils/transcriptText.ts` (long s, diacritics, ligatures, line-end hyphens), while excerpts are cut from the original text at query time. Builder and server share that module, and the server refuses a database built with other folding rules (`version_info.index_version`). Rows are linked to the catalogue by object number, so a new harvest of the vocabulary database does not require a rebuild.
 
+**Transcription vectors:** `scripts/embed-transcriptions-modal.py` adds two sets of EmbeddingGemma 2 vectors to that file, in the same two-stage layout as `gemma.db`: one per image (catalogue composite plus the first 12,000 characters of the transcription) and one per passage of at most 1,000 characters. `semantic_search_transcriptions` fuses the two rankings by reciprocal rank. They are kept out of `gemma.db` because passages are offsets into `images.text`, and so that the metadata vectors behind `semantic_search` and `multimodal_search` stay as they are. Rebuilding the transcription database drops the vectors; the script keeps every vector in a local cache, so adding them back embeds only new or changed texts.
+
 #### Configuration
 
 | Variable | Description | Default |
@@ -292,7 +297,7 @@ The following APIs are used only during the **offline harvest** (not at runtime)
 | `VOCAB_DB_URL` | URL to download vocabulary DB on first start; gzip supported | *(none)* |
 | `GEMMA_DB_PATH` | Path to the Gemma SQLite database (`semantic_search` and `multimodal_search` register only when present; `find_similar`'s Description channel is empty without it) | `data/gemma.db` |
 | `GEMMA_DB_URL` | URL to download the Gemma DB on first start; gzip supported. An `s3://<bucket>/<key>` URL is presigned at boot with the `S3_*` credentials (as is `VOCAB_DB_URL`) | *(none)* |
-| `TRANSCRIPTIONS_DB_PATH` | Path to the transcription SQLite database (`search_transcriptions` registers only when present) | `data/transcriptions.db` |
+| `TRANSCRIPTIONS_DB_PATH` | Path to the transcription SQLite database (`search_transcriptions` registers only when present, `semantic_search_transcriptions` only when it carries vectors) | `data/transcriptions.db` |
 | `TRANSCRIPTIONS_DB_URL` | URL to download the transcription DB on first start; gzip and `s3://` supported, as for `GEMMA_DB_URL` | *(none)* |
 | `S3_ENDPOINT` | S3-compatible endpoint for `s3://` download URLs (virtual-hosted addressing, e.g. `https://t3.storageapi.dev`) | *(none)* |
 | `S3_REGION` | SigV4 signing region for `s3://` download URLs | `auto` |

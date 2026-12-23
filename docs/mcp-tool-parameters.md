@@ -352,6 +352,25 @@ Full-text search in machine-read (OCR) text of printed documents: newspapers, pa
 
 ---
 
+## semantic_search_transcriptions
+
+Meaning-based search in the same machine-read texts. Ranks each image on two vectors, one for the whole page (catalogue text plus transcription) and one for its closest passage, and returns that passage. Always returns the nearest images, relevant or not. Registered only when the transcription database carries vectors and the Gemma database and query model are loaded.
+
+| Parameter | Description |
+|---|---|
+| `query` | **Required.** What the text is about, in any language |
+| `depicts` | What the same image shows. Results are then ranked on text and picture equally. Leave out when only the text matters; the catalogue text is part of the ranking anyway, so naming the picture in `query` often works as well. |
+| `documentType` | Pre-filter by kind of document (string or array, OR-combined); values as in `search_transcriptions` |
+| `contains` | Pre-filter by what the image shows (string or array, AND-combined); values as in `search_transcriptions` |
+| `creationDate` | Pre-filter by date: exact year (`1672`) or wildcard (`16*`, `167*`) |
+| `creator` | Pre-filter by maker (string or array) |
+| `type` | Pre-filter by catalogue object type (string or array) |
+| `subject` | Pre-filter by catalogued subject (string or array) |
+| `offset` | Skip this many images (pagination) |
+| `maxResults` | 1–50 (default 10). Above 15, passages are shortened to 300 characters. |
+
+---
+
 ## get_artwork_details
 
 | Parameter | Description |

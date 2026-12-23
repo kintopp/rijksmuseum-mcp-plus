@@ -48,6 +48,11 @@ const OPTIONAL_BACKEND_TOOLS = new Map([
     backend: "Gemma DB + Gemma model",
     absent: () => !HAS_GEMMA_DB,
   }],
+  // Its mirrored description is checked by test-transcription-vectors.mjs instead.
+  ["semantic_search_transcriptions", {
+    backend: "vectors in the fixture transcriptions.db",
+    absent: () => true,
+  }],
 ]);
 
 const client = await connectFixtureClient("docs-drift");
@@ -154,6 +159,7 @@ if (quotedLength >= 2048) fail(`the full server instructions are ${quotedLength}
 const quotedBlock = /## Server Description\n\n([\s\S]*?)\n\n---/.exec(mirror)?.[1] ?? "";
 let quotedInstructions = quotedBlock.split("\n").map((l) => l.replace(/^> ?/, "")).join("\n");
 // The mirror quotes the production (gemma.db) text; without it both semantic_search mentions drop.
+quotedInstructions = quotedInstructions.replace(", semantic_search_transcriptions (topics)", "");
 if (!HAS_GEMMA_DB) {
   quotedInstructions = quotedInstructions.replace(
     " When neither corpus carries the relevant language, prefer semantic_search.", "",

@@ -196,6 +196,10 @@ Skip step 4 for gemma.db. The build script asserts per-table and coarse-chunk co
 npm run build
 node scripts/build-transcriptions-db.mjs --texts <transcriptions>.jsonl --labels <labels>.csv \
   --works <printed-document-candidates>.csv --out data/transcriptions-<rel>.db
+# Vectors for semantic_search_transcriptions (Modal A10G; --dry-run first shows how much is new).
+# Needs data/vocabulary.db and data/inscription-embed-text.db. Skip it, and that tool does not register.
+# It covers the images the builder kept, so --works above decides the rights for both searches.
+~/miniconda3/envs/embeddings/bin/modal run scripts/embed-transcriptions-modal.py --db data/transcriptions-<rel>.db
 gzip -k data/transcriptions-<rel>.db
 railway bucket credentials --bucket rijksmuseum-private-assets --json > creds.json   # chmod 600; never commit
 ~/miniconda3/envs/embeddings/bin/python scripts/upload-private-asset.py \
@@ -203,7 +207,7 @@ railway bucket credentials --bucket rijksmuseum-private-assets --json > creds.js
 ```
 First time only: set `TRANSCRIPTIONS_DB_PATH=/data/transcriptions.db`; without it the file lands on the container filesystem and downloads again on every deploy.
 Then follow steps 5 and 6 below with `<db-file>` = `transcriptions` and `TRANSCRIPTIONS_DB_URL` = `s3://<bucketName>/transcriptions/<rel>/transcriptions.db.gz`, where `<bucketName>` is the value in creds.json. The server signs that URL itself with its `S3_*` variables.
-Verify: `tools/list` includes `search_transcriptions`, and `search_transcriptions({contains: "printed text"})` reports the expected `transcribedImages`.
+Verify: `tools/list` includes `search_transcriptions`, and `search_transcriptions({contains: "printed text"})` reports the expected `transcribedImages`. With vectors, `tools/list` also includes `semantic_search_transcriptions`.
 
 **Completeness gate (BLOCKS deploy — run before compressing any DB).** A regenerated DB must match
 the *shape* of the one it replaces, not just look internally valid:

@@ -15,7 +15,7 @@
  * suite; this script is the fixer, not the detector.
  *
  * Run:  node scripts/sync-tool-descriptions.mjs
- * Requires: npm run build, plus data/ (all 21 tools must register).
+ * Requires: npm run build, plus data/ (all 22 tools must register).
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -39,7 +39,7 @@ const { tools } = await client.listTools();
 await client.close();
 
 // A partial registry would silently delete sections for the unregistered tools.
-if (tools.length < 21) {
+if (tools.length < 22) {
   console.error(`✗ only ${tools.length} tools registered — run with data/ present so the full roster is visible`);
   process.exit(2);
 }

@@ -110,6 +110,7 @@ One-shot diagnostic probes + apply script that surfaced and fixed 13 obsolete-TG
 | Script | Lang | Description |
 |--------|------|-------------|
 | `build-transcriptions-db.mjs` | Node | Builds `transcriptions.db` for `search_transcriptions` from the pipeline's JSONL and label CSV. Input fields are listed in its header. Needs `dist/`. |
+| `embed-transcriptions-modal.py` | Python | Adds page and passage vectors to `transcriptions.db` for `semantic_search_transcriptions`, on a Modal A10G. Run after every build; vectors are cached, so only new or changed texts are embedded. `--dry-run` counts them without a GPU. |
 
 ## Embeddings
 
@@ -118,6 +119,7 @@ All runtime vector search (`semantic_search`, `multimodal_search`, find_similar'
 | Script | Lang | Description |
 |--------|------|-------------|
 | `embed-corpus-embeddinggemma2-modal.py` | Python | Encodes the full corpus with EmbeddingGemma 2 on Modal: images, Dutch descriptions, the metadata composite and Iconclass notations. Writes fp16 sets to `data/egemma2-test/corpus/`. Resumable. |
+| `two_stage_vectors.py` | Python | Module: writes the two-stage vector layout that `src/api/TwoStageIndex.ts` reads. Used by `build-gemma-db.py` and `embed-transcriptions-modal.py`. |
 | `build-gemma-db.py` | Python | Builds the deployable `gemma.db` from the int8 sets in `data/egemma2-test/corpus/int8/`: two-stage `metadata`/`images`/`descriptions` channels (full vectors + 384d coarse chunks) and the vec0 Iconclass table. Re-resolves art_ids against the vocab DB by object number. `--out`. |
 | `build-inscription-embed-text.mjs` | Node | Pre-pass for #383: runs the shipping TS parser (`formatInscriptionsForEmbedding`) over every inscription-bearing artwork and writes boilerplate-stripped text to a sidecar DB the metadata-composite encoder reads. Imports from `dist/`. |
 | `desc-embed-bakeoff.py` | Python | Description-model bake-off (Iconclass-agreement proxy + blind LLM-judged pool) that chose Gemma for the Description channel. |
@@ -400,10 +402,12 @@ Imported from `dist/` or run against in-memory SQLite — no `data/` access. The
 | `test-placetype-labels.mjs` | Unit tests for `placetypeLabels` (`src/placetypeLabels.ts`). |
 | `test-oai-deletions.mjs` | Unit test for OAI-PMH deleted-record surfacing (`header @status="deleted"`, #394). |
 | `test-vocabdb-fixture.mjs` | Hermetic characterization tests for `VocabularyDb` (plans/003): a tiny synthetic fixture DB locks in core query-builder behaviour. |
+| `test-transcription-vectors.mjs` | `semantic_search_transcriptions` on synthetic vectors with a stub query model: ranking, passages, filters, `depicts`, docs. Needs `dist/`. |
 | `test-search-transcriptions.mjs` | Word folding, query syntax, `build-transcriptions-db.mjs` and `search_transcriptions` on fixture DBs. Needs `dist/`. |
 | `test-cli-usage.mjs` | CLI argument handling on the fixture DB: per-verb `--max` mapping, unknown/missing flags → exit 2, every `--help` example passes `--show-call`. Needs `dist/`. |
 | `test-cli-render.mjs` | CLI output contract on the fixture DB: JSONL/`--json`/`--table`/`--fields`/`--stdin`, stderr counts and `note:` lines. Needs `dist/`. Shares `cli-fixture.mjs` with `test-cli.mjs`. |
 | `test-harvest-run-provenance.py` | Python unit tests for the harvest run-provenance helpers in `harvest-vocabulary-db.py` (#230). |
+| `test-embed-transcriptions.py` | Python test of `embed-transcriptions-modal.py` with a stub for Modal and the model: only images the builder kept get vectors, and one whose rights have closed loses them at the next build. Needs numpy, node and `./dist`. |
 
 ### Integration, smoke & query-plan tests
 

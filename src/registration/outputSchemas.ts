@@ -444,6 +444,33 @@ export const TranscriptionSearchOutput = {
   warnings: z.array(z.string()).optional(),
 };
 
+export const TranscriptionTopicSearchOutput = {
+  query: z.string(),
+  depicts: z.string().optional(),
+  searchedImages: z.number().int().nonnegative()
+    .describe("Transcribed images that can be found by meaning so far, before filters."),
+  returnedCount: z.number().int().nonnegative(),
+  results: z.array(z.object({
+    rank: z.number().int().positive(),
+    objectNumber: z.string(),
+    title: z.string(),
+    creator: z.string(),
+    date: z.string().optional(),
+    url: z.string(),
+    documentTypes: z.array(z.string())
+      .describe("Kind of document, assigned by a classifier: most likely first, then the second most likely where recorded."),
+    contains: z.array(z.string()).describe("What the image shows, assigned by a classifier."),
+    hasGaps: z.boolean().describe("True: a passage could not be read and is missing from the transcription."),
+    passage: z.object({
+      text: z.string().describe("The passage closest to the query, in the transcription's own spelling. Unproofread machine reading."),
+      similarity: z.number().describe("Cosine similarity between query and passage. Results are ranked on the whole page as well, so it need not fall steadily."),
+    }).optional(),
+    imageSimilarity: z.number().optional()
+      .describe("Only with `depicts`: cosine similarity between `depicts` and the picture. Runs lower than text similarity."),
+  })),
+  warnings: z.array(z.string()).optional(),
+};
+
 export const ImageInfoOutput = {
   objectNumber: z.string(),
   title: z.string().optional(),

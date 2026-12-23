@@ -46,6 +46,7 @@ import numpy as np
 import sqlite_vec
 
 from gemma_desc_neighbours import neighbours
+from two_stage_vectors import COARSE_BITS, COARSE_CLIP_PCT, COARSE_DIMS, write_two_stage
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = "google/embeddinggemma-2"
@@ -53,10 +54,6 @@ MODEL_REVISION = "914f7f8"
 QUERY_MODEL = "onnx-community/embeddinggemma-2-ONNX"
 IMAGE_SOFT_TOKENS = 280
 BATCH = 10_000
-COARSE_DIMS = 384
-COARSE_BITS = 4
-COARSE_CLIP_PCT = 99.0
-COARSE_CHUNK_ROWS = 32_768
 DESC_NEIGHBOURS = 50  # find_similar's maxResults ceiling (TOOL_LIMITS.find_similar.max)
 CHANNELS = (("text-metadata", "metadata"), ("images", "images"))
 
@@ -88,37 +85,9 @@ def insert_vectors(db: sqlite3.Connection, table: str, key: str, ids: np.ndarray
 
 
 def insert_two_stage(db: sqlite3.Connection, ch: str, ids: np.ndarray, vecs: np.ndarray) -> None:
-    order = np.argsort(ids, kind="stable")
-    ids, vecs = ids[order], vecs[order]
     db.execute(f"CREATE TABLE gemma_{ch}_vectors (artwork_id INTEGER PRIMARY KEY, embedding BLOB NOT NULL)")
-    for i in range(0, len(ids), BATCH):
-        db.executemany(
-            f"INSERT INTO gemma_{ch}_vectors (artwork_id, embedding) VALUES (?, ?)",
-            ((int(a), v.tobytes()) for a, v in zip(ids[i:i + BATCH], vecs[i:i + BATCH])),
-        )
-    prefix = pack_int4(vecs[:, :COARSE_DIMS])
-    inv = (1.0 / np.linalg.norm(unpack_int4(prefix).astype(np.float32), axis=1)).astype("<f4")
-    for c, i in enumerate(range(0, len(ids), COARSE_CHUNK_ROWS)):
-        j = i + COARSE_CHUNK_ROWS
-        db.execute(
-            "INSERT INTO gemma_coarse_chunks (channel, chunk_no, n, artwork_ids, prefixes, inv_norms) VALUES (?, ?, ?, ?, ?, ?)",
-            (ch, c, len(ids[i:j]), ids[i:j].astype("<i4").tobytes(), prefix[i:j].tobytes(), inv[i:j].tobytes()),
-        )
-    db.commit()
-
-
-def pack_int4(prefix: np.ndarray) -> np.ndarray:
-    scale = np.percentile(np.abs(prefix.astype(np.float32)), COARSE_CLIP_PCT) / 7.0
-    q = np.clip(np.round(prefix / scale), -7, 7).astype(np.int8)
-    return np.ascontiguousarray(((q[:, 0::2] & 0x0F) | (q[:, 1::2] << 4)).astype(np.uint8))
-
-
-def unpack_int4(packed: np.ndarray) -> np.ndarray:
-    lo = (packed.astype(np.int8) << 4) >> 4
-    hi = packed.astype(np.int8) >> 4
-    out = np.empty((packed.shape[0], packed.shape[1] * 2), dtype=np.int8)
-    out[:, 0::2], out[:, 1::2] = lo, hi
-    return out
+    write_two_stage(db, ch, ids, vecs, vector_table=f"gemma_{ch}_vectors", id_column="artwork_id",
+                    chunk_table="gemma_coarse_chunks", chunk_ids_column="artwork_ids")
 
 
 def insert_description_neighbours(db: sqlite3.Connection, ids: np.ndarray, vecs: np.ndarray) -> None:

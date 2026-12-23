@@ -67,6 +67,7 @@ const EXPECTED = {
   search_provenance: READ_CLOSED,
   search_inscriptions: READ_CLOSED,
   search_transcriptions: READ_CLOSED,
+  semantic_search_transcriptions: READ_CLOSED,
   get_recent_changes: READ_OPEN,      // live OAI-PMH
   list_curated_sets: READ_CLOSED,
   browse_set: READ_CLOSED,
@@ -86,8 +87,8 @@ for (const t of tools) {
     check(t.annotations?.[key] === value, `${t.name}.annotations.${key} is ${t.annotations?.[key]}, expected ${value}`);
   }
 }
-// semantic_search and multimodal_search need their vector DB + model, which CI does not have.
-const OPTIONAL = new Set(["semantic_search", "multimodal_search"]);
+// These need vector DBs + the query model, which CI does not have.
+const OPTIONAL = new Set(["semantic_search", "multimodal_search", "semantic_search_transcriptions"]);
 const missing = Object.keys(EXPECTED).filter((n) => !OPTIONAL.has(n) && !tools.some((t) => t.name === n));
 check(missing.length === 0, `tools not registered: ${missing.join(", ")}`);
 

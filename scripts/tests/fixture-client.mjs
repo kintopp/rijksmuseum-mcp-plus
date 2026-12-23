@@ -21,7 +21,8 @@ const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 export const TOOL_COUNT = 21;
 
 // No fixture stands in for the Gemma DB, so semantic_search and multimodal_search
-// register only where a real one exists (not in CI).
+// register only where a real one exists (not in CI). semantic_search_transcriptions never does:
+// the fixture transcriptions.db has no vectors (test-transcription-vectors.mjs covers it).
 export const HAS_GEMMA_DB = resolveDbPath("GEMMA_DB_PATH", "gemma.db") !== null;
 export const EXPECTED_TOOL_COUNT = TOOL_COUNT - (HAS_GEMMA_DB ? 0 : 2);
 
