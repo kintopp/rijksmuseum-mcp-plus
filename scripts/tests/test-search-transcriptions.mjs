@@ -165,12 +165,17 @@ await test("objectNumber alone returns the cleaned text, with a query returns ex
 });
 await test("a work in copyright is left out, and an absent work is explained", async () => {
   assert.equal((await call({ query: "copyright" })).totalResults, 0);
-  assert.match((await call({ objectNumber: "FX-9" })).warnings[0], /not in the transcription database/);
+  for (const args of [{}, { documentType: "cover" }, { query: "courant" }, { query: "oorlogh courant" }]) {
+    const { warnings } = await call({ objectNumber: "FX-9", ...args });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /not in the transcription database/);
+  }
 });
 await test("a label filter that excludes a transcribed work does not make it absent", async () => {
   const r = await call({ objectNumber: "FX-1", documentType: "cover" });
   assert.equal(r.totalResults, 0);
-  assert.ok(!r.warnings?.some((w) => /not in the transcription database/.test(w)));
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /^FX-1 is in the transcription database, but the documentType or contains filter excludes it/);
 });
 await test("suggests match: 'any' only where it was not tried, and names the filters", async () => {
   for (const match of [undefined, "any"]) {
@@ -179,7 +184,9 @@ await test("suggests match: 'any' only where it was not tried, and names the fil
     assert.doesNotMatch(r.warnings[0], /match: 'any'/);
   }
   assert.match((await call({ query: "zzfoo zzbar", match: "all" })).warnings[0], /match: 'any'/);
-  assert.match((await call({ query: "oorlogh courant", documentType: "cover" })).warnings[0], /limited by documentType: loosen/);
+  assert.match((await call({ query: "oorlogh courant", documentType: "cover" })).warnings[0], /limited by documentType: loosen that/);
+  assert.match((await call({ query: "oorlogh courant", objectNumber: "FX-1", documentType: "cover" })).warnings[0], /limited by objectNumber, documentType: loosen them/);
+  assert.doesNotMatch((await call({ query: "zzfoo zzbar", documentType: "cover" })).warnings[0], /loosen/);
 });
 await test("needs a query or a filter", async () => {
   assert.equal((await call({ maxResults: 5 })).isError, true);

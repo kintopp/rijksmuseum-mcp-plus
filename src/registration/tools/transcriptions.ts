@@ -126,17 +126,21 @@ export function registerTranscriptionsTools(
         const filtered = allowed || filters.objectNumber || filters.documentType || filters.contains;
         warnings.push(`No transcription ${filtered ? "that passes the filters " : ""}has all of these words, so these have at least one of them, best match first.`);
       }
-      if (countBeforeNarrow === 0 && found.groups.length > 1) {
-        const counts = transcriptionDb.countPerWord(found.groups).map((w) => `${w.label}: ${w.count}`).join(", ");
-        const active = (["objectNumber", "documentType", "contains"] as const).filter((k) => filters[k]);
+      if (args.objectNumber && countBeforeNarrow === 0 && transcriptionDb.find({ objectNumber: args.objectNumber }).images.length === 0) {
+        warnings.push(`${args.objectNumber} is not in the transcription database. Read its image with inspect_artwork_image instead.`);
+      } else if (countBeforeNarrow === 0 && found.groups.length > 1) {
+        const perWord = transcriptionDb.countPerWord(found.groups);
+        const counts = perWord.map((w) => `${w.label}: ${w.count}`).join(", ");
+        const active = perWord.some((w) => w.count > 0)
+          ? (["objectNumber", "documentType", "contains"] as const).filter((k) => filters[k])
+          : [];
         warnings.push(
           `Transcriptions with each word, ignoring filters: ${counts}. ` +
-          (active.length ? `The search was limited by ${active.join(", ")}: loosen that, or try ` : "Try ") +
+          (active.length ? `The search was limited by ${active.join(", ")}: loosen ${active.length > 1 ? "them" : "that"}, or try ` : "Try ") +
           `other spellings (a|b)${args.match === "all" ? ", a shorter stem (stem*) or match: 'any'" : " or a shorter stem (stem*)"}.`,
         );
-      }
-      if (args.objectNumber && !args.query && !filters.documentType && !filters.contains && countBeforeNarrow === 0) {
-        warnings.push(`${args.objectNumber} is not in the transcription database. Read its image with inspect_artwork_image instead.`);
+      } else if (countBeforeNarrow === 0 && args.objectNumber && !args.query) {
+        warnings.push(`${args.objectNumber} is in the transcription database, but the documentType or contains filter excludes it. Drop them to see its labels.`);
       }
 
       const offset = args.offset ?? 0;

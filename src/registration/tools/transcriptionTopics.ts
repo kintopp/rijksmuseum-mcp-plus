@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { VocabularyDb, formatDateRange } from "../../api/VocabularyDb.js";
+import { VocabularyDb, formatDateRange, pluralize } from "../../api/VocabularyDb.js";
 import { GemmaDb } from "../../api/GemmaDb.js";
 import { GemmaModel } from "../../api/GemmaModel.js";
 import type { TranscriptionDb } from "../../api/TranscriptionDb.js";
@@ -143,7 +143,7 @@ export function registerTranscriptionTopicTools(
           const artIds = vectors.artIds(vocabDb);
           imageIds = (imageIds ?? Array.from(artIds.keys())).filter((id) => allowed.has(artIds[id]));
         }
-        const noMatch = "No transcribed image matches the filters. search_transcriptions lists the labels in use for documentType and contains.";
+        const noMatch = "No transcribed image matches the filters. Loosen or drop one of them.";
         if (imageIds?.length === 0) {
           warnings.push(noMatch);
           return respond([]);
@@ -160,6 +160,7 @@ export function registerTranscriptionTopicTools(
           ? rankTextAndImage(vectors, gemmaDb, vocabDb, textQuery, imageQuery, imageIds)
           : vectors.search(textQuery, DEPTH, imageIds);
         if (hits.length === 0) warnings.push(noMatch);
+        else if (offset >= hits.length) warnings.push(`offset ${offset} is past the end of this ranking, which holds ${pluralize(hits.length, "image")}.`);
         const page = hits.slice(offset, offset + maxResults);
         const chars = page.length > FULL_PASSAGE_RESULTS ? SHORT_PASSAGE_CHARS : Infinity;
         const passages = page.map((h) => {

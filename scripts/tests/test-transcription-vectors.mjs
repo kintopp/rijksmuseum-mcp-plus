@@ -148,6 +148,11 @@ await test("offset continues the same ranking", async () => {
   const r = await call({ query: "king", maxResults: 1, offset: 1 });
   assert.deepEqual([found(r), r.results[0].rank], [["FX-3"], 2]);
 });
+await test("an offset past the end of the ranking says how long it is", async () => {
+  const r = await call({ query: "king", offset: 3 });
+  assert.equal(r.returnedCount, 0);
+  assert.deepEqual(r.warnings, ["offset 3 is past the end of this ranking, which holds 3 images."]);
+});
 await test("filters on labels and catalogue restrict the ranking", async () => {
   assert.deepEqual(found(await call({ query: "king", documentType: "cover" })), ["FX-6"]);
   assert.deepEqual(found(await call({ query: "letters", creationDate: "164*" })), ["FX-1"]);
@@ -156,7 +161,7 @@ await test("filters that leave no transcription say so", async () => {
   for (const filter of [{ documentType: "menu" }, { contains: "map" }]) {
     const r = await call({ query: "king", ...filter });
     assert.equal(r.returnedCount, 0);
-    assert.match(r.warnings.at(-1), /No transcribed image matches/);
+    assert.match(r.warnings.at(-1), /No transcribed image matches the filters\. Loosen/);
   }
 });
 await test("an unknown label is reported when another one matches", async () => {
