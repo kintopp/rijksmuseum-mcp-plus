@@ -8,15 +8,17 @@
  *   - a filter lets other images through, or an image without a transcription into the ranking
  *   - with `depicts`, a work that matches only one side beats one that matches both
  *   - the tool registers on a database without vectors, or search_transcriptions stops working on one with them
+ *   - an image whose rights have since closed keeps its vectors when the database is rebuilt
  *   - docs/ out of step with the tool: test-docs-drift.mjs can't see it, as no fixture server registers it
  *
  * Run:  node scripts/tests/test-transcription-vectors.mjs
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import Database from "better-sqlite3";
 import { buildFixture } from "./build-fixture-vocab-db.mjs";
-import { buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
+import { BUILDER, buildTranscriptionsFixture } from "./build-fixture-transcriptions-db.mjs";
 
 const D = 768, COARSE = 384, SCALE = 127;
 let passed = 0, failed = 0;
@@ -181,6 +183,20 @@ await test("description fits the catalogue gloss and matches docs/", async () =>
 });
 await test("the keyword search still opens a database with vectors", () => {
   assert.equal(transcriptions.find({ query: "haarlem" }).images.length, 1);
+});
+// Last, because it replaces the database file. test-embed-transcriptions.py covers the embedding script.
+await test("a rebuild leaves no vectors behind, and leaves out an image that is no longer open", () => {
+  const works = `${path}.works.csv`;
+  fs.writeFileSync(works, fs.readFileSync(works, "utf8").replace("FX-3,Proclamation,open", "FX-3,Proclamation,restricted"));
+  execFileSync(process.execPath, [BUILDER, "--texts", `${path}.texts.jsonl`, "--labels", `${path}.labels.csv`,
+    "--works", works, "--out", path], { stdio: ["ignore", "ignore", "inherit"] });
+  const rebuilt = new Database(path, { readonly: true });
+  assert.deepEqual(rebuilt.prepare("SELECT object_number FROM images ORDER BY 1").pluck().all(), ["FX-1", "FX-6", "FX-7"]);
+  assert.deepEqual(rebuilt.prepare("SELECT name FROM sqlite_master WHERE name GLOB 'transcription_*'").pluck().all(), []);
+  rebuilt.close();
+  const [t, v] = open(path);
+  register(t, v);
+  assert.equal(tool, undefined);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

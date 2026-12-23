@@ -407,6 +407,7 @@ Imported from `dist/` or run against in-memory SQLite — no `data/` access. The
 | `test-cli-usage.mjs` | CLI argument handling on the fixture DB: per-verb `--max` mapping, unknown/missing flags → exit 2, every `--help` example passes `--show-call`. Needs `dist/`. |
 | `test-cli-render.mjs` | CLI output contract on the fixture DB: JSONL/`--json`/`--table`/`--fields`/`--stdin`, stderr counts and `note:` lines. Needs `dist/`. Shares `cli-fixture.mjs` with `test-cli.mjs`. |
 | `test-harvest-run-provenance.py` | Python unit tests for the harvest run-provenance helpers in `harvest-vocabulary-db.py` (#230). |
+| `test-embed-transcriptions.py` | Python test of `embed-transcriptions-modal.py` with a stub for Modal and the model: only images the builder kept get vectors, and one whose rights have closed loses them at the next build. Needs numpy, node and `./dist`. |
 
 ### Integration, smoke & query-plan tests
 

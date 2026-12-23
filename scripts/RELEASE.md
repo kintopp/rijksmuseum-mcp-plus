@@ -198,6 +198,7 @@ node scripts/build-transcriptions-db.mjs --texts <transcriptions>.jsonl --labels
   --works <printed-document-candidates>.csv --out data/transcriptions-<rel>.db
 # Vectors for semantic_search_transcriptions (Modal A10G; --dry-run first shows how much is new).
 # Needs data/vocabulary.db and data/inscription-embed-text.db. Skip it, and that tool does not register.
+# It covers the images the builder kept, so --works above decides the rights for both searches.
 ~/miniconda3/envs/embeddings/bin/modal run scripts/embed-transcriptions-modal.py --db data/transcriptions-<rel>.db
 gzip -k data/transcriptions-<rel>.db
 railway bucket credentials --bucket rijksmuseum-private-assets --json > creds.json   # chmod 600; never commit
